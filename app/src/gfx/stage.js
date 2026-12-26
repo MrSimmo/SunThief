@@ -113,7 +113,7 @@ export class Stage {
     this.indoor = damp(this.indoor, seg.biomeName === 'sanctum' && run.s > 4 ? 1 : 0, 2.2, dt);
 
     const side = run.laneT < 1 ? (run.lane - run.laneFrom / 2.1) * 6 * Math.sin(Math.PI * run.laneT) : 0; this.sideSpeed = damp(this.sideSpeed ?? 0, side, 20, dt);
-    this.runner.update(dt, this.time, { x: w.x, y: w.y, z: w.z, yaw: view.yaw ?? this.bodyYaw, speed: run.speed, slide: run.slide, grounded: run.grounded, stumble: run.stumble > 0, stumbleFor: run.rules.chaseTime - run.stumble, sideSpeed: this.sideSpeed, charge: run.burst > 0 ? 1 : run.charge >= 1 ? 0.75 + 0.25 * Math.sin(this.time * 8) : run.charge * 0.4 });
+    this.runner.update(dt, this.time, { x: w.x, y: w.y, z: w.z, yaw: view.yaw ?? this.bodyYaw, speed: run.speed, slide: run.slide, grounded: run.grounded, stumble: run.stumble > 0, stumbleFor: run.rules.chaseTime - run.stumble, sideSpeed: this.sideSpeed, ward: run.power.ward, charge: run.burst > 0 ? 1 : run.charge >= 1 ? 0.75 + 0.25 * Math.sin(this.time * 8) : run.charge * 0.4 });
     if (this.runner.step && this.shot !== 'menu') { this.fx.puff(w, 2, { size: 0.3, life: 0.4, spread: 0.7, drift: v.set(-f[0] * 1.5, 0, -f[1] * 1.5) }); }
     if (run.burst > 0) { for (let i = 0; i < 3; i++) this.fx.sparkle({ x: w.x + rt[0] * (Math.random() - 0.5), y: w.y + 0.4 + Math.random() * 1.3, z: w.z + rt[1] * (Math.random() - 0.5) }, 1, { up: 1, spread: 1.4, size: 0.2, life: 0.7 }); }
     this.world.wide = this.shot === 'menu' || this.shot === 'intro'; this.runner.dim = this.shot === 'menu' ? 0.3 : 1;
@@ -153,12 +153,12 @@ export class Stage {
     let fov;
     if (this.shot === 'menu') {
       const t = this.time * 0.16, tall = this.tall; // hero framing: runner low, temple and ring above
-      v.set(lerp(1.35, 0.5, tall) + Math.sin(t) * 0.22 + (view.px ?? 0) * 0.35, 0.86 + Math.sin(t * 1.7) * 0.05 + (view.py ?? 0) * 0.15, lerp(-4.9, -6.4, tall)); look.set(lerp(0.2, 0.05, tall), lerp(3.35, 3.5, tall), 6); fov = lerp(56, 66, tall);
+      v.set(lerp(1.35, 0.5, tall) + Math.sin(t) * 0.22 + (view.px ?? 0) * 0.35, 0.86 + Math.sin(t * 1.7) * 0.05 + (view.py ?? 0) * 0.15, lerp(-4.9, -7.6, tall)); look.set(lerp(1.75, 0.05, tall), lerp(3.35, 2.55, tall), 6); fov = lerp(56, 68, tall);
     } else if (this.shot === 'intro') {
       const a = ease(sat(this.shotT / 2.1)), cf = this.#chase(run, w, v2, look), ang = lerp(Math.PI * 0.89, 0, a), rad = lerp(4.6, Math.hypot(v2.x - w.x, v2.z - w.z), a), h = lerp(1.05, v2.y, a) + Math.sin(a * Math.PI) * 1.7;
-      v.set(w.x + Math.sin(ang) * rad, h, w.z + Math.cos(ang) * rad); look.set(lerp(0, look.x, a), lerp(2.2, look.y, a), lerp(3, look.z, a)); fov = lerp(lerp(56, 66, this.tall), cf, a); if (a >= 1) this.cut('chase');
+      v.set(w.x + Math.sin(ang) * rad, h, w.z + Math.cos(ang) * rad); look.set(lerp(0, look.x, a), lerp(2.2, look.y, a), lerp(3, look.z, a)); fov = lerp(lerp(56, 68, this.tall), cf, a); if (a >= 1) this.cut('chase');
     } else if (view.dead) { // drift back and up, and let the guardian fill the frame
-      const cf = this.#chase(run, w, v, look), t = Math.min(1.6, this.shotT), o = ease(sat(t / 1.6)) * (this.calm ? 0 : 0.5); v2.set(v.x - w.x, 0, v.z - w.z).applyAxisAngle(this.camera.up.set(0, 1, 0), o); v.set(w.x + v2.x * 1.05, v.y * (falling ? 1.25 : 0.95), w.z + v2.z * 1.05); look.lerp(v2.set(w.x, Math.max(-2, w.y) + 0.9, w.z), ease(sat(t))); fov = cf - 6 * ease(sat(t));
+      const cf = this.#chase(run, w, v, look), t = Math.min(1.6, this.shotT), o = ease(sat(t / 1.6)) * (this.calm ? 0.5 : 1.15); v2.set(v.x - w.x, 0, v.z - w.z).applyAxisAngle(this.camera.up.set(0, 1, 0), o); v.set(w.x + v2.x * 1.05, v.y * (falling ? 1.25 : 0.95), w.z + v2.z * 1.05); look.lerp(v2.set(w.x, Math.max(-2, w.y) + 0.9, w.z), ease(sat(t))); fov = cf - 6 * ease(sat(t));
     } else fov = this.#chase(run, w, v, look);
     this.fov = view.snap || this.shot !== 'chase' ? fov : damp(this.fov, fov, 6, dt);
     this.trauma = Math.max(0, this.trauma - dt * 1.5); const s = this.trauma * this.trauma * 0.34, t = this.time * 31;

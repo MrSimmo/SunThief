@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CapsuleGeometry, DoubleSide, DynamicDrawUsage, Group, Mesh, MeshStandardNodeMaterial, PointLight, Quaternion, SphereGeometry, TorusGeometry, Vector3, Euler, Color } from 'three/webgpu';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CapsuleGeometry, DoubleSide, DynamicDrawUsage, Group, Mesh, MeshStandardNodeMaterial, PointLight, Quaternion, SphereGeometry, TorusGeometry, Vector3, Euler, Color } from 'three/webgpu';
 import { attribute, color, dot, float, mix, normalView, oneMinus, positionViewDirection, pow, saturate, uniform } from 'three/tsl';
 import { rig } from './figures.js';
 import { relicMaterial, runnerMaterial } from './materials.js';
@@ -96,6 +96,10 @@ export class Runner {
     const u = attribute('along', 'float'), c = mix(this.clothDay, this.clothNight, U.night); cloth.colorNode = c.mul(mix(1.05, 0.72, u)); cloth.roughnessNode = float(0.85); cloth.emissiveNode = c.mul(pow(oneMinus(saturate(dot(normalView, positionViewDirection).abs())), 2).mul(0.35).add(U.night.mul(oneMinus(u)).mul(0.5)));
     this.tails = [new Ribbon(cloth, 11, 0.09, 0.1, 0.15), new Ribbon(cloth, 9, 0.085, 0.09, 0.13)]; scene.add(this.group, ...this.tails.map((t) => t.mesh));
     this.light = new PointLight('#FFB347', 0, 24, 1.5); scene.add(this.light);
+    // Ward: a thin shell that shows while it is up
+    const shell = new MeshStandardNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending }), rim = pow(oneMinus(saturate(dot(normalView, positionViewDirection))), 2.4);
+    this.wardK = uniform(0); shell.colorNode = color('#000'); shell.emissiveNode = color('#46C8FF').mul(rim.mul(1.5).add(0.03)).mul(this.wardK); shell.opacityNode = rim.mul(this.wardK);
+    this.bubble = new Mesh(new SphereGeometry(1.12, 32, 20), shell); this.bubble.position.y = 0.92; this.bubble.scale.set(0.82, 1.05, 0.82); this.bubble.renderOrder = 7; this.group.add(this.bubble);
     this.now = { ...REST }; this.phase = 0; this.wasAir = 0; this.leapSide = 1; this.airT = 0; this.mode = 'idle'; this.modeT = 0; this.wIdle = 1; this.yaw = 0; this.lift = 0; this.tilt = 0; this.anchor = new Vector3(); this.wind = new Vector3(); this.side = new Vector3(); this.backPt = new Vector3(); this.gale = new Vector3();
   }
   dress(id) { const l = LOOKS[id] ?? LOOKS.dawn; this.mat.userData.outfit(l); this.clothDay.value.set(l[3][0]); this.clothNight.value.set(l[3][1]); this.brow.value.set(l[1][0]); }
@@ -142,5 +146,6 @@ export class Runner {
     const night = U.night.value, burst = U.burst.value; this.light.position.set(s.x + f.x * 0.9, s.y + 2.5, s.z + f.z * 0.9);
     this.light.intensity = (this.dim ?? 1) * (night * 34 + burst * (40 + 120 * night)) * (1 + Math.sin(t * 7.3) * 0.03 + Math.sin(t * 17) * 0.02); this.light.distance = 24 + burst * 40;
     this.relicMat.userData.charge.value = s.charge ?? 0;
+    const wk = s.ward > 0 ? (s.ward < 2.5 ? 0.55 + 0.45 * Math.sin(t * 14) : 1) : 0; this.wardK.value = lerp(this.wardK.value, wk, Math.min(1, dt * 10)); this.bubble.visible = this.wardK.value > 0.01;
   }
 }

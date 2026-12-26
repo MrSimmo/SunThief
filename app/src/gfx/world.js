@@ -142,6 +142,7 @@ export class World {
         const flip = tile.kind === 'solid' && r.chance(0.5) ? Math.PI : 0;
         jobs.push([key, s, 0, 0, flip]);
         a = pickSide(a); c = pickSide(c);
+        if (seg.index === 0 && t < 4) { a = t % 2; c = (t + 1) % 2; } // low walls only, so the opening camera move is clear
         const open = tile.kind !== 'solid' && b === 'causeway'; // nothing stands beside a hole in the causeway
         if (!open) { jobs.push([`${b}.side${a}`, s, 0, 0, 0]); jobs.push([`${b}.side${c}`, s, 0, 0, Math.PI]); }
         if (b === 'sanctum') jobs.push([r.chance(0.36) ? 'vault.open' : 'vault.shut', s, 0, 0, 0]);

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" data-mode="fun">
+<head>
+<meta charset="utf-8">
+<title>Sunthief</title>
+<meta name="description" content="You stole the sun. Now run. An endless temple escape that plays offline.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0E3A4A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sunthief">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="preload" href="./fonts/rammetto-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./css/ui.css">
+<script type="importmap">{"imports":{"three/webgpu":"./vendor/three/three.webgpu.js","three/tsl":"./vendor/three/three.tsl.js","three/addons/":"./vendor/three/addons/"}}</script>
+<link rel="modulepreload" href="./vendor/three/three.core.js">
+<link rel="modulepreload" href="./vendor/three/three.nodes.js">
+<link rel="modulepreload" href="./vendor/three/three.webgpu.js">
+<script type="module" src="./src/main.js"></script>
+</head>
+<body>
+<canvas id="view" aria-label="Sunthief game view"></canvas>
+
+<div id="veil" role="status">
+  <svg viewBox="0 0 200 120" aria-hidden="true"><defs><clipPath id="sky"><rect width="200" height="92"/></clipPath></defs><g clip-path="url(#sky)"><circle id="dawn" cx="100" cy="128" r="30"/></g><path d="M10 92H190"/></svg>
+  <p id="veil-text">Waking the temple</p>
+</div>
+
+<main id="menu" class="screen" hidden>
+  <header class="brand"><h1>Sunthief</h1><p id="tagline">You stole the sun. Now run.</p></header>
+  <fieldset id="mode">
+    <legend class="sr">Choose a mode</legend>
+    <label class="pole top"><input type="radio" name="mode" value="fun"><b>Fun</b><small>Bright and forgiving</small></label>
+    <div id="arc" aria-hidden="true"><svg viewBox="0 0 90 240" preserveAspectRatio="none"><path d="M18 14C84 70 84 170 18 226"/><path class="horizon" d="M0 120H90"/></svg><i id="sun"></i></div>
+    <label class="pole foot"><input type="radio" name="mode" value="gritty"><b>Gritty</b><small>Dark, fast and mean</small></label>
+  </fieldset>
+  <div class="start">
+    <button id="run" class="btn primary">Run</button>
+    <p id="best"></p>
+    <nav><button class="btn" data-sheet="upgrades">Upgrades</button><button class="btn" data-sheet="runners">Runners</button><button class="btn" data-sheet="goals">Goals</button><button class="btn" data-sheet="settings">Settings</button></nav>
+  </div>
+</main>
+
+<section id="hud" hidden aria-label="Score">
+  <button id="pause" class="icon" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h4v16H7zM13 4h4v16h-4z"/></svg></button>
+  <div class="tally"><output id="score">0</output><p><span id="mult"></span><i class="gem" aria-hidden="true"></i><span id="shards">0</span></p></div>
+  <ul id="powers" aria-label="Active powers"></ul>
+  <button id="burst" aria-label="Sunburst"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="42"/><circle class="fill" cx="50" cy="50" r="42" pathLength="100"/><g class="rays"></g><circle class="core" cx="50" cy="50" r="19"/></svg><span id="burst-hint"></span></button>
+</section>
+<div id="coach" hidden role="status"><svg viewBox="0 0 120 120" aria-hidden="true"><path id="coach-path"/></svg><p></p></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<dialog id="sheet"><form method="dialog"><header><h2></h2><p class="purse"><i class="gem" aria-hidden="true"></i><span></span></p><button class="icon" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7l2-2 5 5 5-5 2 2-5 5 5 5-2 2-5-5-5 5-2-2 5-5z"/></svg></button></header><div class="body"></div></form></dialog>
+<dialog id="paused"><h2>Paused</h2><div class="stack"><button class="btn primary" data-act="resume">Keep running</button><button class="btn" data-act="settings">Settings</button><button class="btn" data-act="quit">End this run</button></div></dialog>
+<dialog id="over"><h2 id="over-title"></h2><output id="over-score"></output><p id="over-line"></p><ul id="over-goals"></ul><div class="stack"><button class="btn primary" data-act="again">Run again</button><button class="btn" data-act="revive"></button><button class="btn" data-act="menu">Back to the temple</button></div></dialog>
+<noscript>Sunthief needs JavaScript to run.</noscript>
+</body>
+</html>
