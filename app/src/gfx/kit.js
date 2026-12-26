@@ -33,12 +33,12 @@ export class Kit {
    * at = centre, or base with `base:true`.
    */
   block(w, h, d, o = {}) {
-    const { x = 0, y = 0, z = 0, base = false, rx = 0, ry = 0, rz = 0, layer = 'slab', bevel = Math.min(0.05, Math.min(w, h, d) * 0.16), rough = 0.018, tint = 0.1, moss = this.moss, mode = ALWAYS, warm = 0, uvs = UVS, skip = '', aoLow = 0.72 } = o;
+    const { x = 0, y = 0, z = 0, base = false, rx = 0, ry = 0, rz = 0, layer = 'slab', bevel = Math.min(0.05, Math.min(w, h, d) * 0.16), rough = 0.018, tint = 0.1, moss = this.moss, mode = ALWAYS, warm = 0, uvs = UVS, skip = '', aoLow = 0.72, dark = 1 } = o;
     const r = this.r, b = this.s, m = this.m, hx = w / 2, hy = h / 2, hz = d / 2;
     const c = [];
     for (let i = 0; i < 8; i++) c.push([r.range(-rough, rough), r.range(-rough, rough), r.range(-rough, rough), r() < 0.07 ? r.range(1.8, 3.4) : r.range(0.75, 1.35)]);
     q.setFromEuler(e.set(rx, ry, rz)); m4.compose(v.set(x, base ? y + hy : y, z), q, one).premultiply(m);
-    const M = m4.clone(), t = 1 - r() * tint * 2, warmth = r.range(-0.5, 0.5) * tint + warm;
+    const M = m4.clone(), t = dark * (1 - r() * tint * 2), warmth = r.range(-0.5, 0.5) * tint + warm;
     const rgb = [clamp01(0.92 * t + warmth * 0.5), clamp01(0.92 * t), clamp01(0.92 * t - warmth * 0.6)];
     const ou = r() * 4, ov = r() * 4, start = b.n, L = LAYER[layer];
     const p = new Vector3(), nn = new Vector3();
@@ -265,7 +265,7 @@ export class Kit {
     for (let i = 0; i < pos.length / 3; i++) {
       let g = 0;
       for (const t of this.torches) { const dx = t.x - pos[i * 3], dy = t.y - pos[i * 3 + 1], dz = t.z - pos[i * 3 + 2], d2 = dx * dx + dy * dy + dz * dz, d = Math.sqrt(d2) || 1; const nl = (dx * nrm[i * 3] + dy * nrm[i * 3 + 1] + dz * nrm[i * 3 + 2]) / d; g += (t.power * Math.max(0, nl * 0.75 + 0.25)) / (1 + d2 * 0.42); }
-      data[i * 4 + 2] = clamp01(Math.sqrt(g) * 0.85);
+      data[i * 4 + 2] = Math.min(0.94, Math.sqrt(g) * 0.85); // 1 is kept for signs
     }
   }
 

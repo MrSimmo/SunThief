@@ -72,7 +72,7 @@ export class World {
     const k = new Kit(key.split('').reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7), this.q.detail);
     build(k);
     const f = k.finish(), parts = [];
-    if (k.hot) { const d = f.stone.attributes.data.array; for (let i = k.hot[0]; i < k.hot[1]; i++) d[i * 4 + 2] = 235; } // glowing signs
+    if (k.hot) { const d = f.stone.attributes.data.array; for (let i = k.hot[0]; i < k.hot[1]; i++) d[i * 4 + 2] = 255; } // full glow marks a sign: see stoneMaterial
     if (f.stone) parts.push({ geo: f.stone, mat: opts.floor ? this.mat.floor : this.mat.stone, cast: opts.cast !== false });
     if (f.leaves) parts.push({ geo: f.leaves, mat: this.mat.leaves, cast: opts.cast !== false && this.q.leafShadow });
     this.pools[key] = Object.assign(new Pool(this.scene, parts, cap), { extras: { ...f, liquid: k.liquid ?? [], fall: k.fall } });

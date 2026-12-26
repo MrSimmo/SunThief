@@ -101,7 +101,10 @@ export function stele(k, end) {
     k.block(6.9, 0.45, 1.15, { y: 3.55, layer: 'relief', uvs: 1 / 1.35, moss: 0.4 });
     k.block(2.9, 1.2, 1.0, { y: 4.3, layer: 'slab', moss: 0.45 }); k.block(1.7, 0.5, 0.9, { y: 5.1, moss: 0.5 });
     k.figure('idol', 0, 0.45, -0.28, 1.5);
-    const arrow = (s) => { for (let i = 0; i < 3; i++) for (const u of [-1, 1]) k.block(0.98, 0.24, 0.3, { x: s * (1.75 + i * 0.62), y: 1.72 + u * 0.3, z: -0.52, rz: s * u * -0.79, layer: 'gold', moss: 0, bevel: 0.04, tint: 0.02 }); };
+    // Chevrons on a dark slab, so they stand out in full sun as well as at night
+    const plate = (s) => k.block(2.5, 2.1, 0.3, { x: s * 2.38, y: 1.75, z: -0.42, moss: 0, dark: 0.12, bevel: 0.05 });
+    const arrow = (s) => { for (let i = 0; i < 3; i++) for (const u of [-1, 1]) k.block(1.06, 0.3, 0.3, { x: s * (1.62 + i * 0.68), y: 1.75 + u * 0.33, z: -0.62, rz: s * u * -0.79, layer: 'gold', moss: 0, bevel: 0.04, tint: 0.02 }); };
+    if (end !== 'right') plate(1); if (end !== 'left') plate(-1);
     const from = k.s.n;
     if (end !== 'right') arrow(1); if (end !== 'left') arrow(-1);
     k.hot = [from, k.s.n];

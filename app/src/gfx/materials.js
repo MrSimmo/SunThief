@@ -79,9 +79,10 @@ export function stoneMaterial(surf, noise, q, mirror = null) {
   // Firelight baked per vertex, and carvings that wake as the sun goes by
   const flick = sin(U.time.mul(11).add(positionWorld.x)).mul(0.07).add(sin(U.time.mul(17.3).add(positionWorld.z)).mul(0.05)).add(0.92);
   const fire = base.mul(color(P.torch)).mul(data.z.mul(data.z)).mul(dn(0.3, 5.2)).mul(flick);
+  const sign = smoothstep(0.96, 0.99, data.z).mul(color('#FFB01F')).mul(dn(1.5, 2.6)).mul(sin(U.time.mul(5)).mul(0.22).add(1));
   const toSun = positionWorld.sub(U.runner).length();
   const awake = alb.a.mul(isRelief).mul(smoothstep(13, 2.5, toSun)).mul(dn(0.25, 2.1).add(U.burst.mul(4)));
-  let light = fire.add(color(P.relic).mul(awake).mul(near.g.add(0.3)));
+  let light = fire.mul(smoothstep(0.99, 0.96, data.z)).add(sign).add(color(P.relic).mul(awake).mul(near.g.add(0.3)));
   if (mirror) {
     // True reflections on level floor that is wet or polished. Rougher stone reads a blurrier mip.
     const ahead = max(dot(positionWorld.xz.sub(U.runner.xz), U.fwd.xz), 0), y = positionWorld.y.add(ahead.mul(ahead).mul(U.hill));

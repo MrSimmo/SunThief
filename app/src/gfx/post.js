@@ -41,7 +41,7 @@ export class Post {
       const g = godrays(depth, camera, sun);
       g.raymarchSteps.value = q.shafts; g.density.value = 0.55; g.maxDensity.value = 0.42; g.distanceAttenuation.value = 1.6; g.resolutionScale = 0.5;
       this.shafts = g;
-      c = c.add(U.sunColor.mul(g.getTextureNode().r).mul(dn(0.34, 0.2)));
+      c = c.add(U.sunColor.mul(g.getTextureNode().r).mul(dn(0.16, 0.2)));
     }
     const glow = bloom(vec4(max(c, 0), 1), 0.32, 0.62, 0.95);
     this.bloom = glow; if (q.bloomScale) glow.setResolutionScale?.(q.bloomScale);
@@ -56,7 +56,7 @@ export class Post {
     x = mix(vec3(l), x, dn(1.16, 0.94).add(U.burst.mul(0.12)));
     x = mix(x, x.mul(vec3(0.86, 0.93, 1.16)), night.mul(smoothstep(0.35, 0, l)));
     x = mix(x, pow(max(x, 0), vec3(1.08)).mul(1.05), night);
-    x = mix(x, x.mul(x).mul(sub3(x)), dn(0.18, 0.1));
+    x = mix(x, x.mul(x).mul(sub3(x)), dn(0.3, 0.1));
     const vig = smoothstep(0.95, 0.28, length(mid.mul(vec2(1.05, 1))));
     x = x.mul(mix(dn(0.8, 0.5), 1, vig));
     // Guardian close: the edges close in

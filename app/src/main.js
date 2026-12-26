@@ -28,7 +28,7 @@ const ui = new UI(store, {
   settings: () => { ui.paused.close(); ui.open('settings'); }, closed: () => { if (state === 'paused') ui.openPaused(); },
   revive: () => { if (data.shards + run.shards < REVIVE_COST || !run.revive()) return; pay(); ui.closeAll(); state = 'play'; view = {}; stage.cut('chase'); stage.runner.play('run'); ui.show('play'); sound.play('charged'); sound.want = 0.6; },
   drag: (t) => { sound.unlock(); stage.nightGoal = t; stage.night = t; },
-  mode: (m, quiet) => { const changed = data.mode !== m; data.mode = m; stage.nightGoal = isNight() ? 1 : 0; sound.mode = m; if (changed) { store.save(); fresh(); if (!quiet) { sound.unlock(); sound.play(m === 'gritty' ? 'thunder' : 'charged'); } } },
+  mode: (m, quiet) => { const changed = data.mode !== m; data.mode = m; stage.nightGoal = isNight() ? 1 : 0; sound.mode = m; sound.volumes({}); if (changed) { store.save(); fresh(); if (!quiet) { sound.unlock(); sound.play(m === 'gritty' ? 'thunder' : 'charged'); } } },
   buy: (ok) => sound.play(ok ? 'buy' : 'deny'), outfit: (id) => stage.runner.dress(id), volume: (s) => sound.volumes(s), calm, setCalm: (v) => { stage.calm = v; document.documentElement.dataset.calm = v; },
   quality: () => { ui.sheet.close(); rebuild(); }, wipe: () => { disk?.clear(); location.reload(); },
   gpuNote: () => `${stage.webgpu ? 'WebGPU' : 'WebGL 2'}, running at ${stage.tier}`,

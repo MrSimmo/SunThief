@@ -32,7 +32,7 @@ export class Sound {
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.#ambience(); this.volumes(this.vol); c.resume?.().catch(() => {});
   }
-  volumes(v) { this.vol = { ...this.vol, ...v }; if (!this.ctx) return; const t = this.ctx.currentTime; this.music.gain.setTargetAtTime(this.vol.music ** 1.5 * 0.55, t, 0.05); this.fx.gain.setTargetAtTime(this.vol.sound ** 1.5 * 0.95, t, 0.05); }
+  volumes(v) { this.vol = { ...this.vol, ...v }; if (!this.ctx) return; const t = this.ctx.currentTime; this.music.gain.setTargetAtTime(this.vol.music ** 1.5 * (this.mode === 'fun' ? 1.05 : 0.55), t, 0.05); // kalimba is far quieter than strings and war drums this.fx.gain.setTargetAtTime(this.vol.sound ** 1.5 * 0.95, t, 0.05); }
   #hall(sec) { const c = this.ctx, n = c.sampleRate * sec, b = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const k = i / n; lp += ((Math.random() * 2 - 1) - lp) * (0.75 - 0.6 * k); d[i] = lp * (1 - k) ** 3.2; } } return b; }
   #ambience() { // wind by day, rain and rumble by night
     const c = this.ctx, mk = (type, f, q) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(this.fx); s.start(0, Math.random()); return { b, g }; };
@@ -48,7 +48,7 @@ export class Sound {
   string(at, m, v, len) { const c = this.ctx, lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(260, at); lp.frequency.linearRampToValueAtTime(700 + 1500 * this.heat, at + len * 0.4); lp.Q.value = 1.2; const g = c.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(v, at + 0.07); g.gain.setTargetAtTime(0.0001, at + len * 0.7, 0.09); lp.connect(g).connect(this.music); for (const det of [-9, 7]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = det; o.connect(lp); o.start(at); o.stop(at + len + 0.4); } }
 
   // ---- score ----
-  start(mode, heat = 0) { this.mode = mode; this.want = heat; if (!this.ctx || this.playing) return; this.playing = true; this.step = 0; this.next = this.ctx.currentTime + 0.08; }
+  start(mode, heat = 0) { this.mode = mode; this.want = heat; this.volumes({}); if (!this.ctx || this.playing) return; this.playing = true; this.step = 0; this.next = this.ctx.currentTime + 0.08; }
   /** Call every frame. Heat runs from 0 (menu) to 1 (flat out) and adds layers. */
   tick(dt, { night = 0, speed = 0, indoor = 0 } = {}) {
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime;
