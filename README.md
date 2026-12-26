@@ -41,7 +41,7 @@ After changing anything in `app/`, run `node tools/build-precache.mjs` before yo
 
 ## Offline
 
-After the first visit the whole game (about 9 MB) is stored on the device. From then on it starts from that copy, with no expiry, no account and no check-in. If a newer version has been published, the browser fetches it quietly the next time it is online, and it is used from the launch after that.
+After the first visit the whole game (about 10 MB) is stored on the device. From then on it starts from that copy, with no expiry, no account and no check-in. If a newer version has been published, the browser fetches it quietly the next time it is online, and it is used from the launch after that.
 
 On iPhone and iPad, add it to the Home Screen: Share, then Add to Home Screen. Safari may clear a site it has only seen in a tab after seven days without a visit; a Home Screen app is not subject to that. On other devices, installing it, or just playing now and then, has the same effect. A person can always delete it by clearing their browser data.
 

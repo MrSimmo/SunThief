@@ -142,7 +142,8 @@ test.describe('AC8 automatic quality', () => {
 });
 
 test.describe('AC10 layout', () => {
-  for (const [w, h] of [[320, 568], [390, 844], [844, 390], [820, 1180], [1366, 1024], [1920, 1080]]) for (const mode of ['fun', 'gritty']) {
+  // The third to fifth are phones with the browser's toolbars showing.
+  for (const [w, h] of [[320, 568], [390, 844], [390, 664], [360, 612], [430, 739], [844, 390], [820, 1180], [1366, 1024], [1920, 1080]]) for (const mode of ['fun', 'gritty']) {
     test(`${w}x${h} ${mode}: nothing clipped, nothing overlapping, targets at least 44 px`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h }); await open(page, { profile: save({ mode, shards: 123456, best: { fun: 1234567, gritty: 1234567 } }) });
       const check = (sel) => page.evaluate((s) => {

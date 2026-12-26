@@ -99,11 +99,11 @@ select, input[type=range] { font: inherit; color: inherit; accent-color: var(--a
 @media (max-aspect-ratio: 1/1) {
   .brand { left: 0; right: 0; text-align: center; } .brand h1 { font-size: calc(clamp(44px, 14.5vw, 120px) * (var(--size-display) * .5 + .5)); } .brand p { margin-top: 10px; }
   .start { left: max(16px, 50% - 260px); right: max(16px, 50% - 260px); width: auto; } #best { text-align: center; } .start nav { grid-template-columns: repeat(2, 1fr); }
-  #mode { top: 46%; right: calc(var(--r) - 6px); width: 150px; } #arc { height: clamp(96px, 20vh, 240px); } .pole small { display: none; } #burst { bottom: calc(var(--b) + 26px); }
+  #mode { top: auto; bottom: calc(var(--b) + 256px); transform: none; right: calc(var(--r) - 6px); width: 150px; } /* sits on top of the buttons, whatever the browser's toolbars leave */ #arc { height: clamp(96px, 20vh, 240px); } .pole small { display: none; } #burst { bottom: calc(var(--b) + 26px); }
 }
 /* The smallest upright phones: one row of buttons, so the runner stays in view */
 @media (max-aspect-ratio: 1/1) and (max-height: 640px) {
-  .start nav { grid-template-columns: repeat(4, 1fr); gap: 6px; } .start nav .btn { padding: 8px 2px 13px; font-size: 14px; min-height: 46px; } .start .primary { min-height: 60px; font-size: calc(28px * var(--size-display)); padding: 10px 20px 17px; } #mode { top: 42%; }
+  .start nav { grid-template-columns: repeat(4, 1fr); gap: 6px; } .start nav .btn { padding: 8px 2px 13px; font-size: 14px; min-height: 46px; } .start .primary { min-height: 60px; font-size: calc(28px * var(--size-display)); padding: 10px 20px 17px; } #mode { bottom: calc(var(--b) + 172px); }
 }
 /* Phones on their side */
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) {
@@ -116,7 +116,7 @@ select, input[type=range] { font: inherit; color: inherit; accent-color: var(--a
   .brand h1 { font-size: 30px; } .brand p, .pole small, #best { display: none; } #mode { width: 92px; } #arc { height: 62px; width: 56px; margin: 6px 0; } #sun { width: 40px; height: 40px; margin: -20px; } .pole { min-height: 44px; } .pole b, [data-mode="gritty"] .pole b { font-size: 19px; }
   .start { width: calc(100% - var(--l) - var(--r) - 104px); max-width: 430px; } .start .primary { min-height: 48px; font-size: 21px; margin-bottom: 6px; padding: 6px 14px 13px; } .start nav { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
 }
-@media (max-height: 520px) and (max-aspect-ratio: 1/1) { .brand h1 { font-size: 40px; } .brand p, #best { display: none; } #arc { height: 72px; margin: 8px 0; } #mode { top: 38%; } #sun { width: 44px; height: 44px; margin: -22px; } .start .primary { margin-bottom: 8px; } }
+@media (max-height: 520px) and (max-aspect-ratio: 1/1) { .brand h1 { font-size: 40px; } .brand p, #best { display: none; } #arc { height: 72px; margin: 8px 0; } #mode { bottom: calc(var(--b) + 132px); } #sun { width: 44px; height: 44px; margin: -22px; } .start .primary { margin-bottom: 8px; } }
 @media (max-width: 360px) { .btn { padding-left: 10px; padding-right: 10px; } .row > .btn, .row > .ctl { min-width: 96px; } select, input[type=range] { width: 132px; } dialog { padding-left: 18px; padding-right: 18px; } #sheet header { margin-left: -18px; margin-right: -18px; padding-left: 18px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 [data-calm="true"] *, [data-calm="true"] *::before { animation: none !important; transition: none !important; }

@@ -4,7 +4,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { BONES, PAINT, runner } from './sculpt/runner.mjs';
 import { G_BONES, boulder, guardian, idol, relic, skull } from './sculpt/stone.mjs';
 
-const items = { runner: runner(), guardian: guardian(), idol: idol(), boulder: boulder(), skull: skull(), relic: relic() };
+// The `Lite` meshes are for the low and medium tiers: phones spend most of a frame on triangles.
+const items = { runner: runner(), guardian: guardian(), idol: idol(), boulder: boulder(), skull: skull(), relic: relic(), runnerLite: runner(0.0155), guardianLite: guardian(0.075), idolLite: idol(0.08), skullLite: skull(0.032), relicLite: relic(0.014) };
 const chunks = [], head = { meshes: {}, bones: { runner: BONES, guardian: G_BONES }, paint: PAINT };
 let at = 0;
 const put = (arr) => { const b = Buffer.from(arr.buffer, arr.byteOffset, arr.byteLength), pad = (4 - (b.length % 4)) % 4; const off = at; chunks.push(b, Buffer.alloc(pad)); at += b.length + pad; return { off, n: arr.length, t: arr.constructor.name }; };

@@ -56,8 +56,9 @@ export class Stage {
     Object.assign(sh.camera, { left: -q.reach, right: q.reach, top: q.reach, bottom: -q.reach, near: 1, far: 150 }); sh.bias = -0.0004; sh.normalBias = 0.045; sh.radius = 2.2;
     this.hemi = new HemisphereLight('#fff', '#888', 0.4); scene.add(this.sun, this.sun.target, this.hemi);
     progress(0.5);
-    this.world = new World({ scene, surfaces: this.surfaces, noise: this.noise, figures: this.sculpts.meshes, q });
-    this.runner = new Runner(scene, this.sculpts, q); this.guardian = new Guardian(scene, this.sculpts, this.noise);
+    const all = this.sculpts.meshes, meshes = q.lite ? Object.fromEntries(Object.keys(all).map((k) => [k, all[`${k}Lite`] ?? all[k]])) : all, sculpts = { ...this.sculpts, meshes };
+    this.world = new World({ scene, surfaces: this.surfaces, noise: this.noise, figures: meshes, q });
+    this.runner = new Runner(scene, sculpts, q); this.guardian = new Guardian(scene, sculpts, this.noise);
     const rubble = new MeshStandardNodeMaterial(), n = texture(this.noise, positionWorld.xy.mul(0.4)); rubble.colorNode = dn('#DDBE8E', '#4C5162').mul(n.r.mul(0.5).add(0.7)); rubble.roughnessNode = mix(float(0.9), 0.5, U.night); rubble.flatShading = true;
     this.fx = new Particles(scene, this.noise, q, rubble);
     this.post = new Post(r, scene, this.camera, this.sun, q);

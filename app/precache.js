@@ -1,7 +1,7 @@
 // Written by tools/build-precache.mjs. Do not edit.
-self.PRECACHE = { version: 'd4025409eb52', files: [
-  ["./assets/sculpts.bin","eee179b575c2f7ab"],
-  ["./css/ui.css","d201f0c6f694357b"],
+self.PRECACHE = { version: '0c956e93f287', files: [
+  ["./assets/sculpts.bin","c4d0f2fb50843149"],
+  ["./css/ui.css","278ccf15ffe8b1d6"],
   ["./fonts/OFL-atkinsonhyperlegiblenext.txt","aca6a428580965d2"],
   ["./fonts/OFL-grenzegotisch.txt","bca29af2c3c9e142"],
   ["./fonts/OFL-rammettoone.txt","88ae96c3cfcaea1d"],
@@ -30,11 +30,11 @@ self.PRECACHE = { version: 'd4025409eb52', files: [
   ["./src/gfx/particles.js","bfc1ce86f44a4ad6"],
   ["./src/gfx/post.js","ecc1e02fa9232337"],
   ["./src/gfx/prefabs.js","1069841f7f612f40"],
-  ["./src/gfx/quality.js","0384d7ddb84d1a9e"],
+  ["./src/gfx/quality.js","580b21523862140f"],
   ["./src/gfx/runner.js","c99d2995f315e9c9"],
   ["./src/gfx/shared.js","2c92422cbd2da99a"],
   ["./src/gfx/sky.js","da7cfd2f636bce6e"],
-  ["./src/gfx/stage.js","d123a2f4b449e600"],
+  ["./src/gfx/stage.js","9a94a9fb73d9200f"],
   ["./src/gfx/textures.js","3ea6d3e3fb0ba75e"],
   ["./src/gfx/world.js","7621edfeead8ef95"],
   ["./src/main.js","3254e2789126cb2d"],
