@@ -32,7 +32,8 @@ export class Sound {
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.#ambience(); this.volumes(this.vol); c.resume?.().catch(() => {});
   }
-  volumes(v) { this.vol = { ...this.vol, ...v }; if (!this.ctx) return; const t = this.ctx.currentTime; this.music.gain.setTargetAtTime(this.vol.music ** 1.5 * (this.mode === 'fun' ? 1.05 : 0.55), t, 0.05); // kalimba is far quieter than strings and war drums this.fx.gain.setTargetAtTime(this.vol.sound ** 1.5 * 0.95, t, 0.05); }
+  // The kalimba score is far quieter than strings and war drums, so Fun gets more gain.
+  volumes(v) { this.vol = { ...this.vol, ...v }; if (!this.ctx) return; const t = this.ctx.currentTime; this.music.gain.setTargetAtTime(this.vol.music ** 1.5 * (this.mode === 'fun' ? 1.05 : 0.55), t, 0.05); this.fx.gain.setTargetAtTime(this.vol.sound ** 1.5 * 0.95, t, 0.05); }
   #hall(sec) { const c = this.ctx, n = c.sampleRate * sec, b = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const k = i / n; lp += ((Math.random() * 2 - 1) - lp) * (0.75 - 0.6 * k); d[i] = lp * (1 - k) ** 3.2; } } return b; }
   #ambience() { // wind by day, rain and rumble by night
     const c = this.ctx, mk = (type, f, q) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(this.fx); s.start(0, Math.random()); return { b, g }; };

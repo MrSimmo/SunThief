@@ -1,6 +1,6 @@
 // Written by tools/build-precache.mjs. Do not edit.
 self.PRECACHE = {
- "version": "239fad7657f3",
+ "version": "d072725aff04",
  "files": [
   "./",
   "./assets/sculpts.bin",
