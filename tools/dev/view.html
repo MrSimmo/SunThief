@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><title>dev view</title>
+<style>html,body{margin:0;height:100%;background:#000}canvas{width:100%;height:100%;display:block}</style>
+<canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three/webgpu":"../vendor/three/three.webgpu.js","three/tsl":"../vendor/three/three.tsl.js","three/addons/":"../vendor/three/addons/"}}</script>
+<script type="module">
+import { Stage } from '../src/gfx/stage.js';
+import { Run } from '../src/core/run.js';
+import { Bot } from '../src/core/bot.js';
+const o = Object.fromEntries(new URLSearchParams(location.search));
+const stage = new Stage(document.getElementById('c')); window.stage = stage;
+await stage.init(o.gl === '1'); const t0 = performance.now();
+await stage.build(o.tier ?? 'ultra'); console.log('build ms', Math.round(performance.now() - t0), 'webgpu', stage.webgpu);
+stage.night = stage.nightGoal = Number(o.night ?? 0); stage.runner.dress(o.outfit ?? 'dawn');
+const run = new Run({ seed: Number(o.seed ?? 3), mode: stage.night ? 'gritty' : 'fun' }), bot = new Bot(run); window.run = run;
+if (o.biome) { run.track.root.biome = 0; }
+stage.shot = o.shot ?? 'chase'; if (stage.shot === 'chase') stage.runner.play('run'); run.chase = 0;
+const step = (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) { if (stage.shot !== 'menu') { bot.update(dt); run.advance(dt); run.drain(); } stage.update(dt, run, {}); } };
+window.go = async (metres, settle = 1) => { while (run.dist < metres && run.phase === 'running') step(1); step(settle); stage.render(); await stage.renderer.backend.device?.queue.onSubmittedWorkDone(); return { dist: run.dist, biome: run.seg.biomeName, phase: run.phase, info: stage.world.counts(), tris: stage.renderer.info.render.triangles, calls: stage.renderer.info.render.drawCalls }; };
+window.gpu = () => stage.measure(12);
+step(30); stage.render(); window.ready = true;
+</script>
+<script type="module">
+// Close-ups: cam=x,y,z&at=x,y,z&fov=.. pins the camera; act=<guardian act>&gz=.. places the guardian; mode=<runner pose>
+const o = Object.fromEntries(new URLSearchParams(location.search)); const until = (f) => new Promise((r) => { const t = setInterval(() => { if (f()) { clearInterval(t); r(); } }, 30); });
+await until(() => window.ready);
+window.pin = async (cam, at, fov, extra = {}) => {
+  const s = window.stage, r = window.run;
+  if (extra.mode) s.runner.play(extra.mode);
+  for (let i = 0; i < (extra.n ?? 60); i++) { if (extra.run) r.advance(1 / 60); s.update(1 / 60, r, extra.view ?? {}); if (extra.act) { s.guardian.play(extra.act); s.guardian.group.visible = true; s.guardian.group.scale.setScalar(extra.gs ?? 1); s.guardian.update(1 / 60, s.time, { x: extra.gx ?? 0, z: extra.gz ?? 6, yaw: extra.gyaw ?? 0, speed: 14, anger: 1 }); } }
+  const w = s.at; if (cam) { s.camera.position.set(w.x + cam[0], cam[1], w.z + cam[2]); s.camera.lookAt(w.x + at[0], at[1], w.z + at[2]); s.camera.fov = fov; s.camera.updateProjectionMatrix(); s.camera.updateMatrixWorld(true); s.sky.follow(s.camera); }
+  s.render(); await s.renderer.backend.device?.queue.onSubmittedWorkDone();
+};
+window.pinReady = true;
+</script>

@@ -50,8 +50,10 @@ export class Store {
   save() { try { this.storage.setItem(KEY, JSON.stringify(this.data)); return true; } catch { return false; } }
 
   buyLevel(k) {
-    const d = this.data, lvl = d.levels[k];
-    if (lvl === undefined || lvl >= MAX_LEVEL || d.shards < UPGRADE_COST[lvl]) return false;
+    const d = this.data;
+    if (!Object.hasOwn(d.levels, k)) return false;
+    const lvl = d.levels[k];
+    if (lvl >= MAX_LEVEL || d.shards < UPGRADE_COST[lvl]) return false;
     d.shards -= UPGRADE_COST[lvl]; d.levels[k]++; this.save(); return true;
   }
   pickOutfit(id) {

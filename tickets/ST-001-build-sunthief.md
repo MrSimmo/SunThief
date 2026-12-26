@@ -62,3 +62,26 @@ Operator request, 2026-12-26: "design and build me a fantastic top notch polishe
 - Frame rate on real phones and iPads. This machine has none attached, so it needs the operator's devices.
 
 ## Activity
+
+### 2026-12-26 09:35 — Opus 5.6 — Started
+Plan: pure rules and a bot first, then the renderer, characters, interface, sound, offline support, tests, attack pass.
+Assumptions: the prompt asks for a finished game, so this stays one ticket and is built in one run.
+Base branch: main → `ticket/ST-001-build-sunthief`
+
+### 2026-12-26 09:35 — Opus 5.6 — Decision
+**ST-001 D1:** The folder was not a git repository, so I ran `git init` and made the first commit on `main`. That commit holds the scaffold and the first version of the rules in `app/src/core/`. **Rejected:** no version control (the workflow needs branches). **Reverse by:** deleting `.git`. **Review:** none
+
+### 2026-12-26 09:35 — Opus 5.6 — Decision
+**ST-001 D2:** Static site with vendored three.js and no bundler, see ADR-0001. **Rejected:** Vite and TypeScript (new dependencies need approval, and a build step sits between repo and site). **Deciding factor:** the prompt names three.js only. **Reverse by:** adding a bundler that reads `app/index.html`. **Review:** flagged
+
+### 2026-12-26 09:40 — Opus 5.6 — Decision
+**ST-001 D3:** Playwright is not declared in `package.json`. Tests use the copy already installed in the parent folder. **Rejected:** adding `@playwright/test` as a dev dependency without approval. **Reverse by:** `npm i -D @playwright/test`, needed before running the browser tests on another machine. **Review:** flagged
+
+### 2026-12-26 09:45 — Opus 5.6 — Decision
+**ST-001 D4:** Three SIL OFL fonts are vendored in `app/fonts/` with their licence files. The licence text names its projects, which OFL requires to stay. **Reverse by:** swapping `--font-display` and `--font-body`. **Review:** none
+
+### 2026-12-26 10:05 — Opus 5.6 — Finding
+Fairness check: 1,200 bot runs of 5 km (600 seeds per mode, no Sunburst, no ward) ended with 0 deaths. The unit suite keeps 40 seeds per mode.
+
+### 2026-12-26 11:00 — Opus 5.6 — Finding
+Top tier at 2560×1440 on this M4 Pro: 11.8 ms GPU on the causeway in Gritty, 9.7 ms in the jungle in Fun (`GPUTimer`, median of 12 frames).

@@ -7,6 +7,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../app/', import.meta.url));
+const tools = fileURLToPath(new URL('./dev/', import.meta.url));
 const port = Number(process.argv[2] ?? 4173);
 const base = process.argv[3] ?? '/';
 const TYPES = {
@@ -18,8 +19,10 @@ const TYPES = {
 http.createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (!path.startsWith(base)) { res.writeHead(404).end('Not found'); return; }
-  let file = normalize(join(root, path.slice(base.length)));
-  if (!(file + sep).startsWith(root)) { res.writeHead(403).end(); return; }
+  // /dev/ serves tools/dev/, which is never deployed.
+  const rel = path.slice(base.length), dev = rel.startsWith('dev/'), home = dev ? tools : root;
+  let file = normalize(join(home, dev ? rel.slice(4) : rel));
+  if (!(file + sep).startsWith(home)) { res.writeHead(403).end(); return; }
   try {
     if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
     const { size } = await stat(file);
