@@ -85,3 +85,24 @@ Fairness check: 1,200 bot runs of 5 km (600 seeds per mode, no Sunburst, no ward
 
 ### 2026-12-26 11:00 — Opus 5.6 — Finding
 Top tier at 2560×1440 on this M4 Pro: 11.8 ms GPU on the causeway in Gritty, 9.7 ms in the jungle in Fun (`GPUTimer`, median of 12 frames).
+
+### 2026-12-26 10:24 — Opus 5.6 — Decision
+**ST-001 D5:** Missing a turn is a wall hit in the jungle and sanctum, and a fall on the causeway. Both-way junctions, left and right all use one sign: a carved face with lit chevrons on a dark slab. **Rejected:** different signs per place (harder to learn). **Reverse by:** `stele()` in `app/src/gfx/prefabs.js`. **Review:** none
+
+### 2026-12-26 10:24 — Opus 5.6 — Decision
+**ST-001 D6:** Reflections, not screen-space effects, get the spare time on the top tiers: level floors draw a true mirror image when wet or polished. **Rejected:** three.js SSR (needs an extra normal buffer with multisampling, and smears at speed). **Deciding factor:** floors are flat, so a mirror is exact and costs about 1.3 ms at 1440p. **Reverse by:** `mirror: 0` in `app/src/gfx/quality.js`. **Review:** none
+
+### 2026-12-26 10:24 — Opus 5.6 — Decision
+**ST-001 D7:** Automatic quality starts high on tablets and desktops and steps down by timing the GPU. A tier that needs up to 17.5 ms is kept at 80% resolution before dropping a tier. If a tier crashes the page, the next launch starts one lower. **Rejected:** a device list (goes stale). **Reverse by:** `choose()` in `app/src/main.js`. **Review:** none
+
+### 2026-12-26 10:24 — Opus 5.6 — Finding
+Ambient occlusion read the full-size multisampled depth buffer and cost about 12 ms a frame in the jungle at 1440p. Occlusion and light shafts now share a half-size single-sample copy.
+
+### 2026-12-26 10:24 — Opus 5.6 — Finding
+Timing single frames misleads: a GPU that idles between them lowers its clock and reads twice as slow. The first performance figures in this log (11.8 and 9.7 ms) were taken that way and are superseded. `Stage.measure()` and `tools/perf.mjs` keep the GPU busy with two frames in flight.
+
+### 2026-12-26 10:24 — Opus 5.6 — Finding
+three.js r188 draws a pass once per animation frame. A test that stubs `requestAnimationFrame` looks fast and draws nothing. The soak test counts drawn frames to guard against this.
+
+### 2026-12-26 10:24 — Opus 5.6 — Finding
+`smoothstep` with its edges reversed is undefined in GLSL and WGSL and gave a different eclipse on WebGL 2. `app/src/gfx/shared.js` has a version that is defined both ways; use that one.
