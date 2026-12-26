@@ -29,6 +29,26 @@ node tools/serve.mjs
 
 Open http://localhost:4173. WebGPU and offline play need `localhost` or HTTPS.
 
+## Try it on a phone or tablet
+
+Browsers allow WebGPU and offline play only over HTTPS, so this needs a certificate. With [mkcert](https://github.com/FiloSottile/mkcert) installed, once:
+
+```
+mkdir -p .certs && cd .certs
+mkcert -cert-file cert.pem -key-file key.pem <this computer's address> localhost
+cp "$(mkcert -CAROOT)/rootCA.pem" root.pem
+```
+
+Then, from the project folder:
+
+```
+node tools/serve.mjs --lan
+```
+
+It prints the addresses to open. A device that does not know your mkcert root shows a warning. The game plays if you continue past it, but offline play stays off until the device trusts the root: open `/trust` on the same address to download it. On iPhone and iPad, then install the profile in Settings, and switch it on under General, About, Certificate Trust Settings. Remove the profile when you have finished testing.
+
+`.certs/` is ignored by git. The server offers `app/` and the public root certificate, nothing else.
+
 ## Put it on GitHub Pages
 
 1. Push this repository to GitHub, with `main` as the default branch.
