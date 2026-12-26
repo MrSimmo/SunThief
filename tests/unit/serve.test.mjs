@@ -34,6 +34,20 @@ test('malformed requests do not stop either server', async () => {
   }
 });
 
+test('interrupted downloads do not leave files open', { skip: process.platform === 'win32' }, async () => {
+  const pid = kids.find((k) => k.spawnargs.includes('--lan')).pid, open = () => execFileSync('lsof', ['-nP', '-p', String(pid)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter((l) => l.includes('sculpts.bin')).length;
+  const drop = () => new Promise((ok) => { const r = https.get({ host: '127.0.0.1', port: LAN, path: '/assets/sculpts.bin', rejectUnauthorized: false }, (res) => res.once('data', () => { r.destroy(); ok(); })); r.on('error', ok); });
+  for (let i = 0; i < 30; i++) await drop();
+  for (let i = 0; i < 20 && open() > 0; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.equal(open(), 0);
+});
+
+test('a missing certificate file stops --lan at the start, by name', async () => {
+  const bare = mkdtempSync(join(tmpdir(), 'sunthief-')); for (const f of ['key.pem', 'cert.pem']) copyFileSync(join(dir, f), join(bare, f));
+  const k = spawn(process.execPath, [script, '--lan', '18444'], { env: { ...process.env, CERTS: bare } }); const late = setTimeout(() => k.kill(), 5000); let err = ''; k.stderr.on('data', (d) => { err += d; });
+  assert.equal(await new Promise((r) => k.once('close', r)), 1); clearTimeout(late); assert.match(err, /root\.pem/); rmSync(bare, { recursive: true, force: true });
+});
+
 test('without --lan the server listens on this computer only, and keeps /dev/', async () => {
   assert.equal((await get(http, LOCAL, '/dev/view.html')).status, 200); assert.equal((await get(http, LOCAL, '/trust')).status, 404);
   const { networkInterfaces } = await import('node:os'), out = Object.values(networkInterfaces()).flat().find((a) => a.family === 'IPv4' && !a.internal);

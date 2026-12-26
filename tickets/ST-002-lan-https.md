@@ -1,7 +1,7 @@
 ---
 id: ST-002
 title: Serve the game over HTTPS on the local network
-status: in-progress
+status: for-review
 priority: P1
 created: 2026-12-26
 updated: 2026-12-26
@@ -57,3 +57,23 @@ both addresses and the .local name    200 cert-verify=0
 browser: secure true, webgpu true, offline copy true; network off: plays
 ```
 Not proven: a connection from another device. Traffic from this Mac to itself does not pass the firewall, which is on. It allows signed downloaded software, and this copy of Node is signed.
+
+### 2026-12-26 12:07 — Opus 5.6 — Finding
+Attack pass by a fresh reviewer: no way found to read anything outside `app/` and the public root. Two defects, both fixed and tested: an interrupted download left its file open, which could in time exhaust the server; and a missing `root.pem` let one request to `/trust` stop it. It now refuses to start instead. It also drops clients that stall for a minute, which is not covered by a test.
+
+### 2026-12-26 12:07 — Opus 5.6 — Test evidence
+`node --test 'tests/unit/*.test.mjs'`: 32 pass, 0 fail. The two new tests fail on the previous version of the server.
+| Case | Expected | Actual | Result |
+|---|---|---|---|
+| 26 hostile paths, Host headers and methods | No file outside `app/` | 400, 403, 404 or 405 | Pass |
+| 300 idle or half-sent connections | Still answers | Home page in 5 ms | Pass |
+| Plain HTTP and aborted handshakes on the HTTPS port | Still answers | Same | Pass |
+| 30 interrupted downloads | No files left open | 0 | Pass |
+
+### 2026-12-26 12:07 — Opus 5.6 — What shipped
+Behaviour: `node tools/serve.mjs --lan` serves the game over HTTPS on the local network, port 8443. Without the flag nothing changes.
+Files: `tools/serve.mjs`, `tests/unit/serve.test.mjs`, `README.md`, `.gitignore`.
+Commits: `ticket/ST-002-lan-https`.
+Verified by: the evidence above and a browser run online and offline through the network address.
+Known limits: a connection from another device is not yet confirmed. The certificate names this Mac's current addresses, so a new address needs a new certificate. It expires on 2029-03-26.
+Follow-ups: none.
