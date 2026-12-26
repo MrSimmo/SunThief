@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import https from 'node:https';
 import { execFileSync, spawn } from 'node:child_process';
-import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readdirSync, readlinkSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,12 +34,18 @@ test('malformed requests do not stop either server', async () => {
   }
 });
 
+/** How many times the process has the big model file open. Linux build machines may not have lsof. */
+function opened(pid) {
+  if (process.platform === 'linux') return readdirSync(`/proc/${pid}/fd`).filter((fd) => { try { return readlinkSync(`/proc/${pid}/fd/${fd}`).includes('sculpts.bin'); } catch { return false; } }).length;
+  return execFileSync('lsof', ['-nP', '-p', String(pid)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter((l) => l.includes('sculpts.bin')).length;
+}
+
 test('interrupted downloads do not leave files open', { skip: process.platform === 'win32' }, async () => {
-  const pid = kids.find((k) => k.spawnargs.includes('--lan')).pid, open = () => execFileSync('lsof', ['-nP', '-p', String(pid)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter((l) => l.includes('sculpts.bin')).length;
+  const pid = kids.find((k) => k.spawnargs.includes('--lan')).pid;
   const drop = () => new Promise((ok) => { const r = https.get({ host: '127.0.0.1', port: LAN, path: '/assets/sculpts.bin', rejectUnauthorized: false }, (res) => res.once('data', () => { r.destroy(); ok(); })); r.on('error', ok); });
   for (let i = 0; i < 30; i++) await drop();
-  for (let i = 0; i < 20 && open() > 0; i++) await new Promise((r) => setTimeout(r, 100));
-  assert.equal(open(), 0);
+  for (let i = 0; i < 20 && opened(pid) > 0; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.equal(opened(pid), 0);
 });
 
 test('a missing certificate file stops --lan at the start, by name', async () => {
