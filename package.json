@@ -1,0 +1,17 @@
+{
+  "name": "sunthief",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sunthief, an offline 3D endless runner for the browser",
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "vendor": "node tools/vendor.mjs",
+    "precache": "node tools/build-precache.mjs",
+    "test": "node --test 'tests/unit/*.test.mjs'",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  }
+}
