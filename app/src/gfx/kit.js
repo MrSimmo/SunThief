@@ -228,7 +228,7 @@ export class Kit {
     const { lean = [0, 0], girth = 0.42, crown = 2.6, leaves = 420, bloom = 0, limbs = 4, hue = null, size = 0.55 } = o, r = this.r;
     const top = [x + lean[0], y + h, z + lean[1]], mid = [x + lean[0] * 0.35 + r.range(-0.3, 0.3), y + h * 0.5, z + lean[1] * 0.35 + r.range(-0.3, 0.3)];
     this.tube([[x, y - 0.4, z], [x, y + 0.5, z], mid, top], [girth * 1.7, girth * 1.05, girth * 0.72, girth * 0.4], 9, { moss: 0.45 });
-    for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + r(), l = girth * r.range(2.4, 4); this.tube([[x + Math.cos(a) * girth * 0.5, y + girth * 1.3, z + Math.sin(a) * girth * 0.5], [x + Math.cos(a) * l * 0.5, y + girth * 0.4, z + Math.sin(a) * l * 0.5], [x + Math.cos(a) * l, y - 0.25, z + Math.sin(a) * l]], [girth * 0.55, girth * 0.4, girth * 0.15], 6, { moss: 0.6 }); }
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + r(), l = Math.min(3.1, girth * r.range(2.4, 4)); this.tube([[x + Math.cos(a) * girth * 0.5, y + girth * 1.3, z + Math.sin(a) * girth * 0.5], [x + Math.cos(a) * l * 0.5, y + girth * 0.4, z + Math.sin(a) * l * 0.5], [x + Math.cos(a) * l, y - 0.25, z + Math.sin(a) * l]], [girth * 0.55, girth * 0.4, girth * 0.15], 6, { moss: 0.6 }); }
     const per = leaves / (limbs + 1);
     this.crown(top[0], top[1] + crown * 0.25, top[2], crown * 0.85, crown * 0.6, crown * 0.85, per * 1.4, { bloom, hue, size });
     for (let i = 0; i < limbs; i++) {

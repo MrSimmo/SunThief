@@ -1,8 +1,8 @@
 import { AdditiveBlending, DoubleSide, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Quaternion, Vector3, Euler } from 'three/webgpu';
 import {
-  abs, attribute, cameraPosition, cameraViewMatrix, color, cos, cross, float, fract, length, max, mix, normalize, positionGeometry, saturate, select, sin, smoothstep, step, texture, uniform, uv, vec2, vec3,
+  abs, attribute, cameraPosition, cameraViewMatrix, color, cos, cross, float, fract, length, max, mix, normalize, positionGeometry, saturate, select, sin, step, texture, uniform, uv, vec2, vec3,
 } from 'three/tsl';
-import { U, dn } from './shared.js';
+import { U, dn, smoothstep } from './shared.js';
 import { P } from './palette.js';
 
 const quads = (n, attrs, plane = new PlaneGeometry(1, 1)) => {

@@ -1,6 +1,6 @@
 // Written by tools/build-precache.mjs. Do not edit.
 self.PRECACHE = {
- "version": "c491641cd28c",
+ "version": "96102ab8e7ae",
  "files": [
   "./",
   "./assets/sculpts.bin",
@@ -11,6 +11,10 @@ self.PRECACHE = {
   "./fonts/atkinson-next.woff2",
   "./fonts/grenze-gotisch.woff2",
   "./fonts/rammetto-one.woff2",
+  "./icons/apple-touch-icon.png",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
+  "./icons/maskable-512.png",
   "./manifest.webmanifest",
   "./src/audio/audio.js",
   "./src/core/bot.js",

@@ -1,11 +1,11 @@
-import { HalfFloatType, NoToneMapping, RenderPipeline, SRGBColorSpace } from 'three/webgpu';
+import { FloatType, HalfFloatType, NearestFilter, NoToneMapping, RedFormat, RenderPipeline, SRGBColorSpace } from 'three/webgpu';
 import {
-  acesFilmicToneMapping, color, dot, float, interleavedGradientNoise, length, luminance, max, mix, neutralToneMapping, pass, pow, renderOutput, saturate, screenCoordinate, screenUV, smoothstep, uniform, vec2, vec3, vec4,
+  acesFilmicToneMapping, color, dot, float, interleavedGradientNoise, length, luminance, max, mix, neutralToneMapping, pass, pow, renderOutput, rtt, saturate, screenCoordinate, screenUV, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { godrays } from 'three/addons/tsl/display/GodraysNode.js';
-import { U, dn } from './shared.js';
+import { U, dn, smoothstep } from './shared.js';
 
 /** The film stock: occlusion, light shafts, bloom, then one grade that slides from Fun to Gritty. */
 export class Post {
@@ -26,8 +26,11 @@ export class Post {
       c = s.div(7);
     } else c = beauty.rgb;
 
+    // Occlusion and light shafts read depth many times per pixel. Reading the full-size multisampled buffer
+    // cost 12 ms a frame at 1440p, so they share one half-size, single-sample copy instead.
+    const depth = q.ao || q.shafts ? (this.depth = rtt(vec4(beauty.getTextureNode('depth').r, 0, 0, 1), null, null, { type: FloatType, format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false, resolutionScale: 0.5 })) : null;
     if (q.ao) {
-      const g = ao(beauty.getTextureNode('depth'), null, camera);
+      const g = ao(depth, null, camera);
       g.resolutionScale = q.ao; g.radius.value = 0.7; g.scale.value = 1.15; g.samples.value = q.aoSamples; g.distanceExponent.value = 1.2; g.thickness.value = 1.4;
       this.ao = g;
       const occ = g.getTextureNode().r, lum = luminance(c);
@@ -35,7 +38,7 @@ export class Post {
       c = c.mul(mix(mix(vec3(0.16, 0.12, 0.2), vec3(1), occ), vec3(1), smoothstep(0.55, 2.2, lum).mul(0.7)));
     }
     if (q.shafts) {
-      const g = godrays(beauty.getTextureNode('depth'), camera, sun);
+      const g = godrays(depth, camera, sun);
       g.raymarchSteps.value = q.shafts; g.density.value = 0.55; g.maxDensity.value = 0.42; g.distanceAttenuation.value = 1.6; g.resolutionScale = 0.5;
       this.shafts = g;
       c = c.add(U.sunColor.mul(g.getTextureNode().r).mul(dn(0.34, 0.2)));
@@ -66,6 +69,6 @@ export class Post {
     this.pipeline.outputNode = vec4(out, 1);
   }
   render() { this.pipeline.render(); }
-  dispose() { this.beauty.dispose(); this.ao?.dispose(); this.shafts?.dispose(); this.bloom.dispose(); this.pipeline.dispose(); }
+  dispose() { this.beauty.dispose(); this.depth?.renderTarget.dispose(); this.ao?.dispose(); this.shafts?.dispose(); this.bloom.dispose(); this.pipeline.dispose(); }
 }
 const sub3 = (x) => float(3).sub(x.mul(2));   // completes the smoothstep contrast curve x²(3-2x)

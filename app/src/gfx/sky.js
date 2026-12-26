@@ -1,8 +1,8 @@
 import { BackSide, Color, Mesh, MeshBasicNodeMaterial, PMREMGenerator, Scene, SphereGeometry, Vector3 } from 'three/webgpu';
 import {
-  Fn, abs, atan, cameraPosition, clamp, color, dot, exp, float, fog, length, max, mix, normalize, oneMinus, pmremTexture, positionLocal, positionWorld, pow, saturate, smoothstep, sub, texture, vec2, vec3, vec4, cross,
+  Fn, abs, atan, cameraPosition, clamp, color, dot, exp, float, fog, length, max, mix, normalize, oneMinus, pmremTexture, positionLocal, positionWorld, pow, saturate, sub, texture, vec2, vec3, vec4, cross,
 } from 'three/tsl';
-import { U, dn } from './shared.js';
+import { U, dn, smoothstep } from './shared.js';
 import { P } from './palette.js';
 
 const two = (p, n) => mix(color(p[0]), color(p[1]), n);
@@ -34,7 +34,6 @@ export function skyColor(d, noise, n, rich) {
   const corona = exp(r.sub(0.62).mul(-3.4).div(rays.mul(1.5).add(0.25))).mul(smoothstep(0.6, 0.64, r));
   const ring = smoothstep(0.075, 0, abs(r.sub(0.645))).mul(3.2);
   c.addAssign(mix(vec3(0.72, 0.78, 1), vec3(1, 0.72, 0.42), smoothstep(1.4, 0.6, r)).mul(corona.mul(1.15).add(ring)).mul(front).mul(n));
-  c.assign(mix(c, vec3(0.004, 0.004, 0.012), smoothstep(0.63, 0.6, r).mul(front).mul(n)));
 
   // Clouds: a drifting deck overhead, lit from the sun side
   const deck = max(h, 0.015).add(0.12), uvc = d.xz.div(deck).mul(0.085), drift = vec2(U.time.mul(0.0014), U.time.mul(0.0008)).mul(mix(1, 3.2, n));
@@ -46,6 +45,9 @@ export function skyColor(d, noise, n, rich) {
   let cl = mix(two(P.cloudShade, n), two(P.cloud, n), lit).add(two(P.fogSun, n).mul(pow(max(s, 0), 5)).mul(lit).mul(mix(0.5, 0.5, n)));
   cl = cl.add(color('#B9BEFF').mul(U.flash).mul(pow(base, 3)).mul(5).mul(n));
   c.assign(mix(c, cl, body.mul(mix(0.95, 0.9, n)).mul(sub(1, disc.mul(n.oneMinus()).mul(0.8)))));
+
+  // The hole stays a hole, whatever drifts across it
+  c.assign(mix(c, vec3(0.004, 0.004, 0.014).add(color('#B9BEFF').mul(U.flash).mul(0.1)), smoothstep(0.63, 0.6, r).mul(front).mul(n).mul(0.94)));
 
   // Towering cloud banks along the horizon
   const az = atan(d.x, d.z.negate()).mul(0.4775), bank = N(vec2(az, float(0.2).add(U.time.mul(0.0006)))).b.mul(0.17).add(N(vec2(az.mul(3), 0.61)).b.mul(0.07)).add(N(vec2(az.mul(7), h.mul(2.2))).r.mul(0.05)).sub(0.035);

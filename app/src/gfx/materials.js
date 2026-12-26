@@ -1,9 +1,8 @@
 import { AdditiveBlending, Color, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Vector4 } from 'three/webgpu';
 import {
-  Fn, abs, attribute, cameraPosition, clamp, color, cos, dot, float, floor, fract, length, max, min, mix, normalMap, normalView, normalWorld, normalize, oneMinus, positionLocal, positionViewDirection,
-  positionWorld, pow, saturate, select, sin, smoothstep, step, texture, transformNormalToView, uniform, uniformArray, uv, varying, vec2, vec3, vec4, vertexStage,
+  Fn, abs, attribute, cameraPosition, clamp, color, cos, dot, float, floor, fract, length, max, min, mix, normalMap, normalView, normalWorld, normalize, oneMinus, positionLocal, positionViewDirection, positionWorld, pow, saturate, select, sin, step, texture, transformNormalToView, uniform, uniformArray, uv, varying, vec2, vec3, vec4, vertexStage,
 } from 'three/tsl';
-import { U, bend, bentPosition, dn, hash12, hash22 } from './shared.js';
+import { U, bend, bentPosition, dn, hash12, hash22, smoothstep } from './shared.js';
 import { P } from './palette.js';
 import { air } from './sky.js';
 
@@ -26,7 +25,7 @@ const ripples = Fn(([p]) => {
 });
 
 /** One material for all carved, built and natural surfaces. Vertex data picks the texture layer. */
-export function stoneMaterial(surf, noise, q) {
+export function stoneMaterial(surf, noise, q, mirror = null) {
   const m = new MeshStandardNodeMaterial();
   const tone = attribute('color', 'vec4'), data = attribute('data', 'vec4');      // tint.rgb + occlusion; layer, moss, glow, mode
   const layer = varying(floor(data.x.mul(255).add(0.5)));
@@ -65,11 +64,13 @@ export function stoneMaterial(surf, noise, q) {
   base = base.mul(mix(1, 0.72, wet)).mul(mix(1, 0.6, pool));
 
   m.colorNode = vec4(base.mul(mix(0.62, 1, tone.a)), 1);
-  m.roughnessNode = clamp(mix(mix(mix(nr.z, 0.95, grow), nr.z.mul(0.62), wet), 0.05, pool), 0.05, 1);
+  const rough = clamp(mix(mix(mix(nr.z, 0.95, grow), nr.z.mul(0.62), wet), 0.05, pool), 0.05, 1);
+  m.roughnessNode = rough;
   m.metalnessNode = metal;
   m.aoNode = mix(1, nr.w, 0.85).mul(tone.a);
+  let slope = vec2(0);
   if (q.normals) {
-    let slope = nr.xy.mul(2).sub(1).mul(mix(1, 0.35, grow)).mul(pool.mul(0.92).oneMinus());
+    slope = nr.xy.mul(2).sub(1).mul(mix(1, 0.35, grow)).mul(pool.mul(0.92).oneMinus());
     if (q.wet) slope = slope.add(ripples(positionWorld.xz).mul(0.22).mul(pool));
     const z = max(0.05, oneMinus(dot(slope, slope))).sqrt();
     m.normalNode = normalMap(vec3(slope, z).mul(0.5).add(0.5));
@@ -80,7 +81,16 @@ export function stoneMaterial(surf, noise, q) {
   const fire = base.mul(color(P.torch)).mul(data.z.mul(data.z)).mul(dn(0.3, 5.2)).mul(flick);
   const toSun = positionWorld.sub(U.runner).length();
   const awake = alb.a.mul(isRelief).mul(smoothstep(13, 2.5, toSun)).mul(dn(0.25, 2.1).add(U.burst.mul(4)));
-  m.emissiveNode = fire.add(color(P.relic).mul(awake).mul(near.g.add(0.3)));
+  let light = fire.add(color(P.relic).mul(awake).mul(near.g.add(0.3)));
+  if (mirror) {
+    // True reflections on level floor that is wet or polished. Rougher stone reads a blurrier mip.
+    const ahead = max(dot(positionWorld.xz.sub(U.runner.xz), U.fwd.xz), 0), y = positionWorld.y.add(ahead.mul(ahead).mul(U.hill));
+    const level = flat.mul(smoothstep(0.16, 0.06, abs(y))), gloss = max(wet, isPolish), sharp = smoothstep(0.92, 0.25, rough);
+    const face = saturate(dot(normalWorld, cameraPosition.sub(positionWorld).normalize())), fresnel = pow(face.oneMinus(), 3).mul(0.72).add(0.2); // stronger than real stone, on purpose
+    const image = mirror.sample(mirror.uvNode.add(slope.mul(vec2(0.05, 0.03)))).level(rough.mul(4.2));
+    light = light.add(min(image.rgb, vec3(6)).mul(fresnel).mul(sharp).mul(level).mul(gloss).mul(nr.w));
+  }
+  m.emissiveNode = light;
   return m;
 }
 

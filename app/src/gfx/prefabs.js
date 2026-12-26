@@ -147,7 +147,7 @@ const HALL = 10.6;
 const hallBase = (k) => {
   k.block(0.62, 1.1, TILE - 0.02, { x: HW + 0.31, y: -0.48, layer: 'relief', uvs: 1 / 1.6, moss: 0.1, bevel: 0.05 });
   wet(k, 3.1, TILE, HW + 2.15, -0.55, 0);
-  k.block(4, 0.6, TILE - 0.02, { x: HW + 5.6, y: -0.1, layer: 'slab', moss: 0.2 });
+  k.block(4, 1.6, TILE - 0.02, { x: HW + 5.6, y: -0.6, layer: 'slab', moss: 0.2 });
   k.block(0.9, HALL + 1.4, TILE, { x: HW + 7.6, y: HALL / 2 - 0.2, layer: 'ashlar', moss: 0.22, bevel: 0.02 });
   k.block(0.5, 1.6, TILE - 0.04, { x: HW + 7.05, y: 1.3, layer: 'relief', uvs: 1 / 1.6, moss: 0.08 }); k.block(0.6, 1.1, TILE - 0.04, { x: HW + 7.05, y: 7.2, layer: 'relief', uvs: 1 / 1.1, moss: 0.2 });
 };

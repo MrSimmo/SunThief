@@ -14,7 +14,7 @@ const store = new Store(disk), data = store.data, canvas = document.getElementBy
 const sound = new Sound(), stage = new Stage(canvas), still = matchMedia('(prefers-reduced-motion: reduce)');
 const calm = () => data.settings.calm ?? still.matches;
 
-let state = 'loading', run = null, view = {}, clock = 0, last = 0, slow = 0, freeze = 0, met = new Set(), beaten = false, wasPaused = null, deadAt = 0, building = false, heavy = false, seed = params.has('seed') ? Number(params.get('seed')) : null;
+let state = 'loading', run = null, view = {}, clock = 0, last = 0, slow = 0, freeze = 0, met = new Set(), beaten = false, wasPaused = null, deadAt = 0, building = false, held = false, heavy = false, seed = params.has('seed') ? Number(params.get('seed')) : null;
 const isNight = () => data.mode === 'gritty';
 const newSeed = () => seed ?? (Math.random() * 2 ** 32) >>> 0;
 const buzz = (ms) => { if (data.settings.haptics) navigator.vibrate?.(ms); };
@@ -104,10 +104,10 @@ function react() {
 // ---- frame ----
 function frame(now) {
   requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now;
-  if (state === 'loading' || building || document.hidden) return;
+  if (state === 'loading' || building || held || document.hidden) return;
   let dt = Math.min(raw, 0.05); if (dt <= 0) return;
   if (state === 'paused') return;
-  if (stage.adapt(raw * 1000, 1000 / 60) && data.settings.quality === 'auto' && stage.tier !== 'low') { data.tuned = { tier: TIERS[TIERS.indexOf(stage.tier) - 1], key: tuneKey() }; store.save(); heavy = true; }
+  if (stage.adapt(raw * 1000, 1000 / 60) && data.settings.quality === 'auto' && stage.tier !== 'low') { data.tuned = { tier: TIERS[TIERS.indexOf(stage.tier) - 1], key: tuneKey(), scale: 0.8 }; store.save(); heavy = true; }
   clock += dt; ui.tick(dt); step(dt); stage.render();
 }
 
@@ -131,13 +131,18 @@ function step(dt) {
 const tuneKey = () => `${stage.webgpu ? 'gpu' : 'gl'}|${screen.width}x${screen.height}@${devicePixelRatio}`;
 async function choose(progress) {
   const want = params.get('tier') ?? data.settings.quality;
-  if (TIERS.includes(want)) return stage.build(want, progress);
-  if (data.tuned?.key === tuneKey()) return stage.build(data.tuned.tier, progress);
-  let i = TIERS.indexOf(Stage.guess()); const pose = () => { stage.resize(); stage.update(1 / 60, run, { snap: true }); };
-  await stage.build(TIERS[i], progress); pose(); let ms = await stage.measure();
-  // Leave headroom: a frame has 16.7 ms, and turns and Sunbursts cost more than the menu.
-  while (ms !== null && ms > 11.5 && i > 0) { i--; ui.progress(0.2, 'Tuning the graphics'); await stage.build(TIERS[i], progress); pose(); ms = await stage.measure(); }
-  data.tuned = { tier: TIERS[i], key: tuneKey() }; store.save();
+  if (TIERS.includes(want)) { stage.scale = 1; return stage.build(want, progress); }
+  if (data.tuned?.key === tuneKey() && !data.trying) { stage.scale = data.tuned.scale; return stage.build(data.tuned.tier, progress); }
+  // `trying` is still set only if the last attempt took the page down, so start below it this time.
+  let i = TIERS.indexOf(Stage.guess()); if (data.trying) i = Math.max(0, Math.min(i, TIERS.indexOf(data.trying) - 1));
+  for (;; i--) {
+    data.trying = TIERS[i]; store.save(); stage.scale = 1; await stage.build(TIERS[i], progress); stage.resize(); stage.update(1 / 60, run, { snap: true });
+    const ms = document.hidden ? 0 : await stage.measure();
+    // A frame has 16.7 ms, and turns and Sunbursts cost more than the menu. A slightly softer picture beats losing the effects.
+    if (ms <= 11.5 || i === 0) break; if (ms <= 17.5) { stage.scale = 0.8; stage.resize(); break; }
+    ui.progress(0.2, 'Tuning the graphics');
+  }
+  data.trying = null; if (!document.hidden) data.tuned = { tier: TIERS[i], key: tuneKey(), scale: stage.scale }; store.save();
 }
 async function rebuild() {
   if (building) return; building = true; const wasNight = stage.night; ui.progress(0, 'Repainting the temple'); await new Promise((r) => setTimeout(r, 60));
@@ -179,4 +184,4 @@ try {
   console.error(err); ui.fail('This browser cannot draw the game. Try a newer version of Safari, Chrome, Edge or Firefox.', 'Try again', () => location.reload());
 }
 // Tests drive the game through this handle.
-if (params.has('test')) globalThis.sunthief = { stage, store, sound, ui, get run() { return run; }, get state() { return state; }, step, act, begin, bank };
+if (params.has('test')) globalThis.sunthief = { stage, store, sound, ui, get run() { return run; }, get state() { return state; }, step, act, begin, bank, hold: (v) => { held = v; } };

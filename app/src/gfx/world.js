@@ -1,5 +1,5 @@
 import { CapsuleGeometry, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardNodeMaterial, OctahedronGeometry, PlaneGeometry, PointLight, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector3, AdditiveBlending, Euler } from 'three/webgpu';
-import { color, float, normalView, oneMinus, positionViewDirection, pow, saturate, dot, sin } from 'three/tsl';
+import { color, float, normalView, oneMinus, positionViewDirection, pow, reflector, saturate, dot, sin } from 'three/tsl';
 import { HALF_J, LANE, TILE } from '../core/config.js';
 import { FWD, RIGHT, obstacleAhead, obstacleX } from '../core/track.js';
 import { makeRng } from '../core/rng.js';
@@ -39,7 +39,7 @@ export class World {
   constructor({ scene, surfaces, noise, figures, q: quality }) {
     this.scene = scene; this.q = quality; this.live = []; this.torches = new Set(); this.pools = {}; this.movers = []; this.shards = new Map();
     this.mat = {
-      stone: stoneMaterial(surfaces, noise, quality), leaves: leafMaterial(quality), flame: flameMaterial(noise), channel: channelMaterial(noise), fall: fallMaterial(noise),
+      stone: stoneMaterial(surfaces, noise, quality), floor: stoneMaterial(surfaces, noise, quality, this.#mirror()), leaves: leafMaterial(quality), flame: flameMaterial(noise), channel: channelMaterial(noise), fall: fallMaterial(noise),
       idol: figureMaterial(noise, { eyes: 0.5 }), boulder: figureMaterial(noise, { molten: 1.3 }), skull: figureMaterial(noise, { bone: true }), shard: shardMaterial(),
     };
     const far = Math.ceil(quality.view / TILE);
@@ -60,12 +60,20 @@ export class World {
     this.lamps = Array.from({ length: quality.lights }, () => { const l = new PointLight('#FF8A3A', 0, 17, 1.7); l.userData = { torch: null, k: 0 }; scene.add(l); return l; });
   }
 
+  /** The floor plane as a mirror. Skipped while nothing in view is wet or polished. */
+  #mirror() {
+    if (!this.q.mirror) return null;
+    const r = reflector({ resolutionScale: this.q.mirror, generateMipmaps: true, bounces: false }), base = r.reflector, draw = base.updateBefore.bind(base);
+    base.updateBefore = (frame) => (this.shiny ? draw(frame) : false);
+    r.target.rotateX(-Math.PI / 2); this.scene.add(r.target); this.mirror = r; return r;
+  }
+
   #prefab(key, cap, build, opts = {}) {
     const k = new Kit(key.split('').reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7), this.q.detail);
     build(k);
     const f = k.finish(), parts = [];
     if (k.hot) { const d = f.stone.attributes.data.array; for (let i = k.hot[0]; i < k.hot[1]; i++) d[i * 4 + 2] = 235; } // glowing signs
-    if (f.stone) parts.push({ geo: f.stone, mat: this.mat.stone, cast: opts.cast !== false });
+    if (f.stone) parts.push({ geo: f.stone, mat: opts.floor ? this.mat.floor : this.mat.stone, cast: opts.cast !== false });
     if (f.leaves) parts.push({ geo: f.leaves, mat: this.mat.leaves, cast: opts.cast !== false && this.q.leafShadow });
     this.pools[key] = Object.assign(new Pool(this.scene, parts, cap), { extras: { ...f, liquid: k.liquid ?? [], fall: k.fall } });
   }
@@ -73,10 +81,10 @@ export class World {
   #buildPrefabs(far) {
     for (const b of ['causeway', 'jungle', 'sanctum']) {
       const variants = { solid: b === 'sanctum' ? 3 : 5 };
-      for (let i = 0; i < variants.solid; i++) this.#prefab(`${b}.solid${i}`, far * 2, (k) => floorTile(k, b, 'solid', 7));
-      for (const kind of ['gap', 'gapA', 'gapB']) this.#prefab(`${b}.${kind}`, 14, (k) => floorTile(k, b, kind, 0));
-      for (const mask of [1, 2, 4, 3, 6]) this.#prefab(`${b}.ledge${mask}`, 14, (k) => floorTile(k, b, 'ledge', mask));
-      this.#prefab(`${b}.junction`, 8, (k) => junction(k, b));
+      for (let i = 0; i < variants.solid; i++) this.#prefab(`${b}.solid${i}`, far * 2, (k) => floorTile(k, b, 'solid', 7), { floor: true });
+      for (const kind of ['gap', 'gapA', 'gapB']) this.#prefab(`${b}.${kind}`, 14, (k) => floorTile(k, b, kind, 0), { floor: true });
+      for (const mask of [1, 2, 4, 3, 6]) this.#prefab(`${b}.ledge${mask}`, 14, (k) => floorTile(k, b, 'ledge', mask), { floor: true });
+      this.#prefab(`${b}.junction`, 8, (k) => junction(k, b), { floor: true });
       SIDES[b].forEach((side, i) => this.#prefab(`${b}.side${i}`, far * 4, side[1]));
     }
     for (const end of ['left', 'right', 'both']) this.#prefab(`stele.${end}`, 6, (k) => stele(k, end));
@@ -224,7 +232,7 @@ export class World {
   }
 
   update(run, dt, time, runnerPos) {
-    this.stream(run);
+    this.stream(run); this.shiny = U.night.value > 0.02 || this.live.some((v) => v.seg.biomeName === 'sanctum');
     this.sea.position.x = runnerPos.x; this.sea.position.z = runnerPos.z;
     // Swinging and rolling hazards follow the same formulas as the rules.
     for (const x of this.movers) {

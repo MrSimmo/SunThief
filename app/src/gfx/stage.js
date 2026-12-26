@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, GPUTimer, HemisphereLight, MeshStandardNodeMaterial, NoToneMapping, PCFShadowMap, PerspectiveCamera, SRGBColorSpace, Scene, Vector3, WebGPURenderer } from 'three/webgpu';
+import { Color, DirectionalLight, HemisphereLight, MeshStandardNodeMaterial, NoToneMapping, PCFShadowMap, PerspectiveCamera, SRGBColorSpace, Scene, Vector3, WebGPURenderer } from 'three/webgpu';
 import { float, mix, positionWorld, texture } from 'three/tsl';
 import { bakeNoise, bakeSurfaces } from './textures.js';
 import { SUN_DAY, SUN_NIGHT, Sky, lerpPair, skyFog } from './sky.js';
@@ -16,6 +16,9 @@ import { FWD, RIGHT } from '../core/track.js';
 const YAW = { 0: 0, 1: -Math.PI / 2, 3: Math.PI / 2 };
 const sat = (x) => Math.min(1, Math.max(0, x)), lerp = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 - 2 * t), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const RING = new Vector3(0, 17.6, 20);     // the empty sun ring on the temple
+/** Wait for the next animation frame, or give up: hidden tabs do not get any. */
+const nextFrame = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); r(); }); });
+const within = (ms, promise) => Promise.race([promise, new Promise((r) => setTimeout(r, ms, null))]);
 const v = new Vector3(), v2 = new Vector3(), look = new Vector3(), c1 = new Color();
 
 export class Stage {
@@ -64,16 +67,35 @@ export class Stage {
     const undo = this.world.warm(new Vector3(0, 0, 0)); this.guardian.group.visible = true; this.guardian.group.position.set(0, 0, 4);
     this.fx.sparkle({ x: 0, y: 1, z: 0 }, 4); this.fx.puff({ x: 0, y: 0, z: 0 }, 4);
     await r.compileAsync(scene, this.camera); progress(0.9);
-    for (const k of [0, 1]) { U.night.value = k; this.post.render(); await this.#settled(); }
+    // three.js draws a pass once per animation frame, so each of these needs a frame of its own.
+    for (const k of [0, 1]) { U.night.value = k; await nextFrame(); this.post.render(); await this.#settled(); }
     undo(); this.guardian.group.visible = false; U.night.value = this.night; progress(1);
   }
-  async #settled() { if (this.webgpu) await this.renderer.backend.device.queue.onSubmittedWorkDone(); }
+  async #settled() { if (this.webgpu) await within(4000, this.renderer.backend.device.queue.onSubmittedWorkDone()); }
 
-  /** Median GPU time of a real frame, in ms, or null where the browser cannot tell. */
-  async measure(frames = 8) {
-    const timer = new GPUTimer(this.renderer), out = [];
-    for (let i = 0; i < frames; i++) { timer.begin(); this.post.render(); const t = await timer.end(); if (!t || !(t.delta > 0)) return null; out.push(t.delta); }
-    return out.sort((a, b) => a - b)[frames >> 1];
+  /**
+   * Milliseconds per frame with the GPU kept busy. Infinity when frames stall.
+   * Single timed frames mislead: a GPU that idles between them drops its clock and looks twice as slow.
+   */
+  async measure(frames = 30, before = null) {
+    const r = this.renderer, done = [], t0 = performance.now(), gl = this.webgpu ? null : r.backend.gl, px = new Uint8Array(4);
+    r.frameAutoUpdate = false; // three.js otherwise draws a pass only once per animation frame
+    try {
+      let last = null;
+      for (let i = 0; i < frames; i++) {
+        before?.(i); r.updateFrame(); this.post.render();
+        if (gl) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); done.push(performance.now()); } // the read waits for the GPU
+        else {
+          const p = r.backend.device.queue.onSubmittedWorkDone().then(() => done.push(performance.now()));
+          if (last && await within(1200, last.then(() => 1)) === null) return Infinity; // two frames in flight, as in play
+          last = p;
+        }
+        if (done.length > 5 && performance.now() - t0 > 900) break; // slow device: enough to judge by
+      }
+      if (last) await within(1200, last);
+    } finally { r.frameAutoUpdate = true; }
+    const gaps = done.slice(1).map((x, i) => x - done[i]); this.gaps = gaps.slice(Math.min(8, gaps.length >> 2));
+    return this.gaps.length ? this.gaps.reduce((x, y) => x + y, 0) / this.gaps.length : Infinity;
   }
 
   resize() {
@@ -83,14 +105,14 @@ export class Stage {
     this.tall = sat((1.25 - w / h) / 0.75);        // 1 on a phone held upright
   }
 
-  /** Hold the frame rate by trading resolution. `ms` is the last frame interval. */
+  /** Hold the frame rate by trading resolution. `ms` is the last frame interval. True when even that is not enough. */
   adapt(ms, budget) {
-    this.slow.push(ms); if (this.slow.length < 50) return;
-    const s = this.slow.sort((a, b) => a - b), mid = s[25], p90 = s[45]; this.slow = []; const was = this.scale;
-    if (mid > budget * 1.18 && this.scale > 0.5) this.scale = Math.max(0.5, this.scale * 0.85);
-    else if (p90 < budget * 1.06 && this.scale < 1) { this.good = (this.good ?? 0) + 1; if (this.good > 6) { this.scale = Math.min(1, this.scale / 0.88); this.good = 0; } } else this.good = 0;
+    this.slow.push(ms); if (this.slow.length < 50) return false;
+    const s = this.slow.sort((a, b) => a - b), mid = s[25], p90 = s[45], was = this.scale; this.slow = [];
+    if (mid > budget * 1.18 && this.scale > 0.5) { this.scale = Math.max(0.5, this.scale * 0.85); this.good = 0; this.wait = (this.wait ?? 8) * 2; } // each drop doubles the wait before trying more again
+    else if (p90 < budget * 1.06 && this.scale < 1) { this.good = (this.good ?? 0) + 1; if (this.good > (this.wait ?? 8)) { this.scale = Math.min(1, this.scale / 0.85); this.good = 0; } } else this.good = 0;
     if (was !== this.scale) this.resize();
-    return this.scale <= 0.5 && mid > budget * 1.3;  // still too slow: this tier is too much
+    return this.scale <= 0.5 && mid > budget * 1.3;
   }
 
   cut(shot) { this.shot = shot; this.shotT = 0; }
@@ -186,14 +208,14 @@ export class Stage {
   render() { this.post.render(); }
   dispose() {
     if (!this.scene) return;
-    this.post.dispose(); this.sun.shadow.dispose?.(); this.sun.dispose();
+    this.world.mirror?.dispose(); this.post.dispose(); this.sun.shadow.dispose?.(); this.sun.dispose();
     this.scene.traverse((o) => { if (o.isMesh) { if (!Object.values(this.sculpts.meshes).includes(o.geometry)) o.geometry.dispose(); o.material.dispose(); if (o.isInstancedMesh) o.dispose(); } });
     this.scene = null;
   }
   static guess() {
     const touch = navigator.maxTouchPoints > 1, cores = navigator.hardwareConcurrency ?? 4, small = Math.min(screen.width, screen.height) < 600;
     if (!navigator.gpu) return touch ? 'low' : 'medium';
-    return small ? 'medium' : touch ? 'high' : cores >= 8 ? 'ultra' : 'high';
+    return small ? 'medium' : touch || cores >= 8 ? 'ultra' : 'high'; // tablets start high too: the timing decides
   }
 }
 export { TIERS };

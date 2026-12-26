@@ -1,5 +1,9 @@
 import { Color, Vector3 } from 'three/webgpu';
-import { Fn, color, dot, float, fract, max, mix, positionLocal, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
+import { Fn, color, dot, float, fract, max, mix, positionLocal, saturate, uniform, vec2, vec3 } from 'three/tsl';
+
+// The built-in smoothstep is undefined when its edges run high to low, and GPUs disagree about it.
+// This one is defined both ways, so fades can be written in either direction.
+export const smoothstep = (a, b, x) => { const t = saturate(float(x).sub(a).div(float(b).sub(a))); return t.mul(t).mul(float(3).sub(t.mul(2))); };
 
 // Values every shader reads. `night` is 0 in Fun and 1 in Gritty, and glides between them live.
 export const U = {

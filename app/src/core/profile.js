@@ -15,7 +15,7 @@ const fresh = () => ({
   best: { fun: 0, gritty: 0 }, levels: { magnet: 0, ward: 0, double: 0, burst: 0 },
   outfit: 'dawn', owned: ['dawn'], goalSet: 0, goalHave: [0, 0, 0],
   settings: { quality: 'auto', music: 0.7, sound: 0.9, haptics: true, calm: null },
-  tuned: null,
+  tuned: null, trying: null,
 });
 
 const num = (v, lo, hi, d) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
@@ -39,7 +39,8 @@ export function clean(raw) {
   if (['auto', 'low', 'medium', 'high', 'ultra'].includes(s.quality)) p.settings.quality = s.quality;
   p.settings.music = num(s.music, 0, 1, 0.7); p.settings.sound = num(s.sound, 0, 1, 0.9);
   p.settings.haptics = s.haptics !== false; p.settings.calm = typeof s.calm === 'boolean' ? s.calm : null;
-  if (raw.tuned && ['low', 'medium', 'high', 'ultra'].includes(raw.tuned.tier)) p.tuned = { tier: raw.tuned.tier, key: String(raw.tuned.key ?? '').slice(0, 200) };
+  if (raw.tuned && ['low', 'medium', 'high', 'ultra'].includes(raw.tuned.tier)) p.tuned = { tier: raw.tuned.tier, key: String(raw.tuned.key ?? '').slice(0, 200), scale: num(raw.tuned.scale, 0.5, 1, 1) };
+  if (['low', 'medium', 'high', 'ultra'].includes(raw.trying)) p.trying = raw.trying;
   return p;
 }
 

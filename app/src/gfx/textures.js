@@ -3,9 +3,9 @@ import {
   RGBAFormat, RenderTarget, RepeatWrapping, SRGBColorSpace, UnsignedByteType,
 } from 'three/webgpu';
 import {
-  Fn, abs, atan, clamp, cos, dot, float, floor, fract, length, max, min, mix, mod, normalize, pow, select, sin, smoothstep, step, sub, texture, uv, vec2, vec3, vec4,
+  Fn, abs, atan, clamp, cos, dot, float, floor, fract, length, max, min, mix, mod, normalize, pow, select, sin, step, sub, texture, uv, vec2, vec3, vec4,
 } from 'three/tsl';
-import { hash12, hash22 } from './shared.js';
+import { hash12, hash22, smoothstep } from './shared.js';
 
 // Surfaces are painted on the GPU at start-up and packed into two texture arrays:
 //   albedo.rgb + special mask (inlay, pigment), and normal.xy + roughness + occlusion.
