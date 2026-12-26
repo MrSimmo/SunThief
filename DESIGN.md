@@ -20,8 +20,8 @@ CSS custom properties in `app/css/ui.css`. `[data-mode="fun"]` and `[data-mode="
 | `--panel-edge` | `#D7B98A` | `#4A4060` | Carved lower edge of panels |
 | `--text` | `#12343B` | `#EADFCB` | Text on panels |
 | `--text-soft` | `#4C6B6B` | `#B3A7BF` | Secondary text on panels |
-| `--accent` | `#0E8C7F` | `#9C8CFF` | Selected and secondary actions: jade by day, storm-violet by night |
-| `--danger` | `#D8452E` | `#FF6B3D` | Guardian close, destructive actions |
+| `--accent` | `#0A766B` | `#9C8CFF` | Selected and secondary actions: jade by day, storm-violet by night |
+| `--danger` | `#B5331F` | `#FF6B3D` | Guardian close, destructive actions |
 | `--hud` | `#FFFFFF` | `#F6EDD8` | Text over the 3D scene, always with a dark outline shadow |
 
 ### Typography
@@ -55,7 +55,7 @@ Panels and buttons are stone tablets: a flat face with a thick solid lower edge 
 No all-caps eyebrows, no numbered section labels, no pill badges, no glass blur panels, no gradient-filled text, no drop-shadow cards, no arrows appended to button text, no red-and-black horror styling for Gritty.
 
 ## 4. Accessibility
-Text contrast at least 4.5:1 on panels. Focus ring 3 px `--accent` with 2 px offset. Touch targets at least 44 px. Obstacles read by shape, not colour alone. `prefers-reduced-motion` is honoured and can be forced in settings.
+Text contrast at least 4.5:1 on panels. Focus ring 3 px `--accent` with 2 px offset; on clipped (Gritty) and sun-coloured buttons it is drawn inside the shape, in `--ink` on sun. Touch targets at least 44 px. Obstacles read by shape, not colour alone. `prefers-reduced-motion` is honoured and can be forced in settings.
 
 ## 5. Themes
 Fun and Gritty, as above. No separate light or dark theme.
