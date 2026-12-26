@@ -6,8 +6,15 @@ const { version, files } = self.PRECACHE, CACHE = `sunthief-${version}`, HOME = 
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const cache = await caches.open(CACHE);
-  // `reload` skips the HTTP cache, so one version never mixes files from another. All or nothing.
-  await cache.addAll(files.map((f) => new Request(new URL(f, HOME), { cache: 'reload' })));
+  // This copy may be used for years, so every file is checked against its hash first. A host that is half
+  // way through publishing can serve an old file; then the install fails as a whole and is tried again later.
+  await Promise.all(files.map(async ([file, want]) => {
+    const url = new URL(file, HOME).href, res = await fetch(new Request(url, { cache: 'reload' }));
+    if (!res.ok) throw new Error(`${file}: ${res.status}`);
+    const body = await res.arrayBuffer(), sum = new Uint8Array(await crypto.subtle.digest('SHA-256', body));
+    if ([...sum.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('') !== want) throw new Error(`${file} is not the version listed`);
+    await cache.put(url, new Response(body, { headers: { 'content-type': res.headers.get('content-type') ?? 'application/octet-stream' } }));
+  }));
 })()));
 
 self.addEventListener('activate', (e) => e.waitUntil((async () => {

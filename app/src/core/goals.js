@@ -21,6 +21,8 @@ export const goalsFor = (profile) => {
   return set ? set.map((goal, i) => ({ ...goal, have: Math.min(goal.n, profile.goalHave[i]), done: profile.goalHave[i] >= goal.n })) : [];
 };
 
+const credited = (goal, run) => run.credit?.[goal.stat] ?? 0;
+
 /** Live check during a run. Returns indexes that have just been met. */
 export function newlyMet(profile, run, already) {
   const set = GOAL_SETS[profile.goalSet];
@@ -28,24 +30,40 @@ export function newlyMet(profile, run, already) {
   const met = [];
   set.forEach((goal, i) => {
     if (already.has(i) || profile.goalHave[i] >= goal.n) return;
-    const have = goal.scope === 'all' ? profile.goalHave[i] + value(goal, run) : value(goal, run);
+    const have = goal.scope === 'all' ? profile.goalHave[i] + value(goal, run) - credited(goal, run) : value(goal, run);
     if (have >= goal.n) { already.add(i); met.push(i); }
   });
   return met;
 }
 
-/** Bank a finished run. Returns true when it completed the set. `met` holds goals already met mid-run. */
+/**
+ * Put a run's results into the profile. Safe to call again as the run goes on (the tab may close at any
+ * moment): `run.credit` remembers what has been counted, so only the difference is added.
+ * Returns the goals this call finished, and whether that completed the set.
+ */
 export function bankGoals(profile, run, met = new Set()) {
-  const set = GOAL_SETS[profile.goalSet];
-  if (!set) return false;
-  set.forEach((goal, i) => {
-    const v = Math.floor(value(goal, run));
-    if (met.has(i)) profile.goalHave[i] = goal.n; // some stats fall back to zero mid-run
-    else if (goal.scope === 'all') profile.goalHave[i] += v;
+  const set = GOAL_SETS[profile.goalSet], done = [];
+  if (set) set.forEach((goal, i) => {
+    const was = profile.goalHave[i] >= goal.n, v = Math.floor(value(goal, run));
+    if (met.has(i)) profile.goalHave[i] = Math.max(goal.n, profile.goalHave[i]); // some stats fall back to zero mid-run
+    else if (goal.scope === 'all') profile.goalHave[i] += Math.max(0, v - Math.floor(credited(goal, run)));
     else profile.goalHave[i] = Math.max(profile.goalHave[i], v);
+    if (!was && profile.goalHave[i] >= goal.n) done.push(goal.text);
   });
-  if (!set.every((goal, i) => profile.goalHave[i] >= goal.n)) return false;
-  profile.goalSet++; profile.goalHave = [0, 0, 0];
-  return true;
+  run.credit = { ...run.credit, ...run.stats, shards: run.shards, dist: run.dist, score: run.score };
+  const complete = !!set && set.every((goal, i) => profile.goalHave[i] >= goal.n);
+  if (complete) { profile.goalSet++; profile.goalHave = [0, 0, 0]; met.clear(); }
+  return { done, set: complete };
+}
+
+/** Bank shards, distance, best score and goals. Returns null when there is nothing new to save. */
+export function bankRun(profile, run, met) {
+  const old = run.credit ?? {}, dist = Math.floor(run.dist);
+  if (!run.dist || (old.dist === run.dist && old.shards === run.shards)) return null;
+  profile.shards += run.shards - (old.shards ?? 0);
+  profile.metres += dist - Math.floor(old.dist ?? 0);
+  if (!run.credit) profile.runs++;
+  profile.best[run.mode] = Math.max(profile.best[run.mode], run.score);
+  return bankGoals(profile, run, met);
 }
 export const multiplierFor = (profile) => 1 + profile.goalSet;

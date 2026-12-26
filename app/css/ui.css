@@ -4,7 +4,7 @@
 @font-face { font-family: "Atkinson Next"; src: url("../fonts/atkinson-next.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
 
 :root {
-  --sun: #FFC21A; --sun-deep: #E88A00; --ink: #12343B; --panel: #FFF6DF; --panel-edge: #D7B98A; --text: #12343B; --text-soft: #4C6B6B; --accent: #0E8C7F; --on-accent: #FFFFFF; --danger: #D8452E; --hud: #FFFFFF; --outline: #0B2F3A;
+  --sun: #FFC21A; --sun-deep: #E88A00; --ink: #12343B; --panel: #FFF6DF; --panel-edge: #D7B98A; --text: #12343B; --text-soft: #4C6B6B; --accent: #0A766B; --on-accent: #FFFFFF; --danger: #B5331F; --hud: #FFFFFF; --outline: #0B2F3A;
   --font-display: "Rammetto One", "Arial Rounded MT Bold", ui-rounded, sans-serif; --w-display: 400; --size-display: 1; --track-display: -0.01em;
   --font-body: "Atkinson Next", system-ui, sans-serif;
   --corner: 18px; --cut: none; --t-fast: 120ms; --t-med: 260ms;
@@ -28,7 +28,9 @@ h1, h2, .btn.primary, #score, #over-score, .pole b { font-family: var(--font-dis
 /* Stone tablets: a flat face on a thick solid edge */
 .btn { appearance: none; border: 0; min-height: 48px; padding: 10px 18px; font: 600 17px/1.2 var(--font-body); color: var(--text); background: var(--panel); border-radius: var(--corner); clip-path: var(--cut); box-shadow: inset 0 -6px 0 var(--panel-edge); padding-bottom: 15px; cursor: pointer; transition: transform var(--t-fast), box-shadow var(--t-fast); }
 .btn:active, .btn.down { transform: translateY(3px); box-shadow: inset 0 -2px 0 var(--panel-edge); }
-.btn:disabled { opacity: .55; cursor: default; }
+.btn[aria-disabled="true"] { opacity: .55; cursor: default; }
+/* Gritty buttons are clipped, which would cut an outer ring off */
+[data-mode="gritty"] .btn:focus-visible, dialog .btn:focus-visible { outline-offset: -5px; } .btn.primary:focus-visible { outline: 4px solid var(--ink); outline-offset: -9px !important; }
 .btn.primary { font-size: calc(26px * var(--size-display)); color: var(--ink); background: var(--sun); box-shadow: inset 0 -8px 0 var(--sun-deep); padding: 14px 28px 21px; min-height: 64px; }
 .btn.primary:active { box-shadow: inset 0 -3px 0 var(--sun-deep); }
 .icon { appearance: none; border: 0; background: none; width: 48px; height: 48px; padding: 10px; cursor: pointer; color: inherit; } .icon svg { width: 100%; height: 100%; fill: currentColor; display: block; }
@@ -109,6 +111,12 @@ select, input[type=range] { font: inherit; color: inherit; accent-color: var(--a
   .start { bottom: var(--b); width: min(430px, 56vw); } .start .primary { min-height: 56px; font-size: calc(26px * var(--size-display)); padding: 9px 20px 16px; } #best { margin: 6px 4px; font-size: 15px; min-height: 21px; } .start nav { grid-template-columns: repeat(4, 1fr); gap: 6px; } .start nav .btn { padding: 8px 4px 13px; font-size: 14px; min-height: 46px; }
   #arc { height: 116px; } .pole { padding: 4px 8px; } .pole b { font-size: 22px; } .pole small { font-size: 13px; margin-top: 2px; } dialog { padding: 16px 20px 26px; } .stack { grid-template-columns: 1fr 1fr; margin-top: 12px; } .stack .primary { grid-column: 1 / -1; min-height: 54px; } #over { width: min(560px, calc(100vw - 28px)); } #over-score { font-size: 40px; margin: 6px 0 4px; } #sheet header { top: -16px; margin: -16px -20px 4px; } #coach { bottom: 12vh; } #coach svg { width: 76px; height: 76px; } #powers { top: calc(var(--t) + 92px); }
 }
+/* Very small windows: keep the title, the switch and the buttons, drop the words around them */
+@media (max-height: 340px) and (min-aspect-ratio: 1/1) {
+  .brand h1 { font-size: 30px; } .brand p, .pole small, #best { display: none; } #mode { width: 92px; } #arc { height: 62px; width: 56px; margin: 6px 0; } #sun { width: 40px; height: 40px; margin: -20px; } .pole { min-height: 44px; } .pole b, [data-mode="gritty"] .pole b { font-size: 19px; }
+  .start { width: calc(100% - var(--l) - var(--r) - 104px); max-width: 430px; } .start .primary { min-height: 48px; font-size: 21px; margin-bottom: 6px; padding: 6px 14px 13px; } .start nav { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
+}
+@media (max-height: 520px) and (max-aspect-ratio: 1/1) { .brand h1 { font-size: 40px; } .brand p, #best { display: none; } #arc { height: 72px; margin: 8px 0; } #mode { top: 38%; } #sun { width: 44px; height: 44px; margin: -22px; } .start .primary { margin-bottom: 8px; } }
 @media (max-width: 360px) { .btn { padding-left: 10px; padding-right: 10px; } .row > .btn, .row > .ctl { min-width: 96px; } select, input[type=range] { width: 132px; } dialog { padding-left: 18px; padding-right: 18px; } #sheet header { margin-left: -18px; margin-right: -18px; padding-left: 18px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 [data-calm="true"] *, [data-calm="true"] *::before { animation: none !important; transition: none !important; }

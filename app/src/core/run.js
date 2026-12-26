@@ -20,7 +20,7 @@ export class Run {
     this.time = 0; this.dist = 0; this.bonus = 0; this.score = 0; this.shards = 0;
     this.s = 0; this.x = 0; this.y = 0; this.vy = 0; this.lane = 0;
     this.laneFrom = 0; this.laneT = 1; this.lastLane = 0; this.sinceLane = 9;
-    this.grounded = true; this.offFloor = 0; this.falling = false;
+    this.grounded = true; this.offFloor = 0; this.falling = false; this.carried = false;
     this.slide = 0; this.slideOnLand = false;
     this.speed = this.rules.v0; this.pace = 1;
     this.stumble = 0; this.chase = 1; this.invincible = 0;
@@ -38,8 +38,8 @@ export class Run {
   get need() { return BURST.need - BURST.needPer * this.levels.burst; }
   get heading() { return this.seg.heading; }
   get toEnd() { return this.seg.length - this.s; }
-  get turnWindow() { return Math.max(10, this.speed * 0.72); }
-  canTurn(dir) { return (this.seg.end === dir || this.seg.end === 'both') && this.toEnd < this.turnWindow; }
+  get turnWindow() { return Math.max(12, this.speed * 0.8 + 2); } // stays inside the clear stretch that track.js leaves before a junction
+  canTurn(dir, stretch = 1) { return (this.seg.end === dir || this.seg.end === 'both') && this.toEnd < this.turnWindow * stretch; }
   emit(type, data) { this.events.push(data ? { type, ...data } : { type }); }
   drain() { const e = this.events; this.events = []; return e; }
 
@@ -57,7 +57,8 @@ export class Run {
     if (action === 'left' || action === 'right') {
       if (this.canTurn(action)) { this.pendingTurn = action; return; }
       const to = this.lane + (action === 'left' ? -1 : 1);
-      if (to < -1 || to > 1) { this.emit('edge'); return; }
+      // In the outside lane an early swipe can only mean the turn ahead, so keep it.
+      if (to < -1 || to > 1) { if (this.canTurn(action, 1.8)) this.pendingTurn = action; else this.emit('edge'); return; }
       this.#toLane(to);
       this.stats.lanes++;
       this.emit('lane', { dir: action });
@@ -171,7 +172,10 @@ export class Run {
   }
 
   #vertical(dt, bursting) {
-    const floor = bursting || this.invincible > 0 || this.#floorAt(this.s, this.x);
+    // Whatever floats the runner over a gap carries them to the far side, even if it runs out half way.
+    const real = this.#floorAt(this.s, this.x), aloft = bursting || this.invincible > 0;
+    this.carried = !real && this.y <= 0 && (aloft || this.carried);
+    const floor = real || aloft || this.carried;
     if (this.falling) {
       this.vy -= GRAVITY * dt; this.y += this.vy * dt;
       if (this.y < -7) this.#die('fall');
@@ -234,11 +238,13 @@ export class Run {
   #hit(o, frontal) {
     if (this.burst > 0 || this.invincible > 0) { this.#smash(o); this.bonus += 40 * this.multiplier; return; }
     if (this.power.ward > 0) { this.power.ward = 0; this.invincible = 0.9; this.#smash(o); this.emit('wardBreak'); return; }
-    const bit = laneBit(this.lane);
-    if (!frontal && this.laneT < 1 && !(o.lanes & laneBit(clamp(Math.round(this.laneFrom / LANE), -1, 1)))) {
+    const bit = laneBit(this.lane), from = clamp(Math.round(this.laneFrom / LANE), -1, 1);
+    // A pendulum hangs over its own side only, whatever lanes the track marks as unsafe.
+    const fromBlocked = o.kind === 'swing' ? from === o.side : o.lanes & laneBit(from);
+    if (!frontal && this.laneT < 1 && !fromBlocked) {
       // Stepped sideways into it: bounce back to the lane we came from.
-      this.#toLane(clamp(Math.round(this.laneFrom / LANE), -1, 1));
-      o.lanes &= ~bit; // this obstacle cannot catch the runner twice
+      this.#toLane(from);
+      if (o.kind === 'swing') o.done = true; else o.lanes &= ~bit; // this obstacle cannot catch the runner twice
       this.#trip('clip');
     } else if (o.kind === 'hurdle' && (this.rules.tripAlways || this.y > o.h - 0.6)) { o.done = true; this.#trip('trip'); }
     else this.#die('hit', o);

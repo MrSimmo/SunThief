@@ -21,7 +21,7 @@ Pick one on the title screen by pulling the sun up or down.
 
 ## Run it locally
 
-Needs Node 20.12 or newer. There is nothing to install and nothing to build.
+Needs Node 22 or newer. There is nothing to install and nothing to build.
 
 ```
 node tools/serve.mjs

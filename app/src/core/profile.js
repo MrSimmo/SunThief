@@ -39,7 +39,7 @@ export function clean(raw) {
   if (['auto', 'low', 'medium', 'high', 'ultra'].includes(s.quality)) p.settings.quality = s.quality;
   p.settings.music = num(s.music, 0, 1, 0.7); p.settings.sound = num(s.sound, 0, 1, 0.9);
   p.settings.haptics = s.haptics !== false; p.settings.calm = typeof s.calm === 'boolean' ? s.calm : null;
-  if (raw.tuned && ['low', 'medium', 'high', 'ultra'].includes(raw.tuned.tier)) p.tuned = { tier: raw.tuned.tier, key: String(raw.tuned.key ?? '').slice(0, 200), scale: num(raw.tuned.scale, 0.5, 1, 1) };
+  if (raw.tuned && typeof raw.tuned.key === 'string' && ['low', 'medium', 'high', 'ultra'].includes(raw.tuned.tier)) p.tuned = { tier: raw.tuned.tier, key: raw.tuned.key.slice(0, 200), scale: num(raw.tuned.scale, 0.5, 1, 1) };
   if (['low', 'medium', 'high', 'ultra'].includes(raw.trying)) p.trying = raw.trying;
   return p;
 }
@@ -48,7 +48,12 @@ export function clean(raw) {
 export class Store {
   constructor(storage) { this.storage = storage; this.data = clean(this.#read()); }
   #read() { try { return JSON.parse(this.storage.getItem(KEY)); } catch { return null; } }
-  save() { try { this.storage.setItem(KEY, JSON.stringify(this.data)); return true; } catch { return false; } }
+  save() { if (this.erased) return false; try { this.storage.setItem(KEY, JSON.stringify(this.data)); return true; } catch { return false; } }
+
+  /** Remove this game's data only: other sites can share the origin, as on GitHub Pages. */
+  erase() { this.erased = true; try { this.storage.removeItem(KEY); } catch { /* storage blocked */ } }
+  /** Take on what another tab has saved. The object stays the same, since the whole game holds it. */
+  adopt(text) { try { Object.assign(this.data, clean(JSON.parse(text))); } catch { /* not ours to repair */ } }
 
   buyLevel(k) {
     const d = this.data;

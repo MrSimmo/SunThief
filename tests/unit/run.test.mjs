@@ -186,3 +186,30 @@ test('coaching holds until the move is made, then the segment can be finished', 
   }
   assert.deepEqual(seen, ['side', 'up', 'down', 'left']); assert.equal(run.phase, 'running');
 });
+
+test('a Sunburst that runs out over a gap still reaches the far side', () => {
+  let ranOut = 0;
+  for (let at = 0; at < 60; at++) {
+    const run = bare(), s0 = 52 + at * 0.5; run.seg.voids = [{ s0, s1: s0 + 10.4, lanes: 7 }]; run.burst = 0.4;
+    while (run.s < s0 + 0.1 && run.phase === 'running') run.advance(DT);
+    if (run.burst <= 0 && run.invincible <= 0) continue; // it had already ended before the edge: a fair fall
+    for (let t = 0; t < 3; t += DT) { run.advance(DT); if (run.carried && run.invincible <= 0) ranOut++; }
+    assert.equal(run.phase, 'running', `gap at ${s0} m`);
+  }
+  assert.ok(ranOut > 20, 'the safety did run out over the gap in some cases');
+});
+
+test('stepping sideways into the pendulum is a stumble, like any other side hit', () => {
+  let trips = 0;
+  for (let i = 0; i < 24; i++) { // from the moment the blade is beside the runner; any earlier is a head-on hit
+    const run = bare('fun'); run.seg.obstacles = [obstacle('swing', 80, 3, { side: -1, depth: 0.6 })];
+    while (run.s < 79.2 + i * 0.07) run.advance(DT);
+    run.input('left'); tick(run, 1); assert.equal(run.phase, 'running', `step ${i}: ${run.cause}`); trips += run.stats.stumbles;
+  }
+  assert.ok(trips > 5);
+});
+
+test('an early swipe from the outside lane is kept for the turn', () => {
+  const run = new Run({ seed: 5, mode: 'fun' }); Object.assign(run.seg, { obstacles: [], voids: [], end: 'left' }); run.track.ensure(run.seg, 1);
+  run.lane = -1; run.x = -LANE; run.s = run.seg.length - run.turnWindow * 1.5; run.input('left'); tick(run, 2.5); assert.equal(run.stats.turns, 1);
+});

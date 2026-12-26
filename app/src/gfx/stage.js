@@ -40,7 +40,8 @@ export class Stage {
 
   /** Build every GPU resource for one quality tier. Safe to call again with another tier. */
   async build(tier, progress = () => {}) {
-    this.tier = tier; const q = (this.q = QUALITY[tier]), r = this.renderer;
+    this.tier = tier; const q = (this.q = { ...QUALITY[tier] }), r = this.renderer;
+    if (navigator.maxTouchPoints > 1) q.tex = Math.min(q.tex, 1024); // a quarter of the memory, and no visible difference on a tablet's screen
     this.dispose();
     this.resize();
     if (!this.noise) this.noise = await bakeNoise(r);
@@ -69,6 +70,8 @@ export class Stage {
     await r.compileAsync(scene, this.camera); progress(0.9);
     // three.js draws a pass once per animation frame, so each of these needs a frame of its own.
     for (const k of [0, 1]) { U.night.value = k; await nextFrame(); this.post.render(); await this.#settled(); }
+    // Both texture arrays are on the GPU now. Their CPU copies are 268 MB on the top tier.
+    for (const t of Object.values(this.surfaces)) t.image.data = null;
     undo(); this.guardian.group.visible = false; U.night.value = this.night; progress(1);
   }
   async #settled() { if (this.webgpu) await within(4000, this.renderer.backend.device.queue.onSubmittedWorkDone()); }
@@ -105,14 +108,23 @@ export class Stage {
     this.tall = sat((1.25 - w / h) / 0.75);        // 1 on a phone held upright
   }
 
-  /** Hold the frame rate by trading resolution. `ms` is the last frame interval. True when even that is not enough. */
+  /**
+   * Hold the frame rate by trading resolution. `ms` is the last frame interval.
+   * True when even the lowest resolution is too slow, so the tier itself is too much.
+   */
   adapt(ms, budget) {
     this.slow.push(ms); if (this.slow.length < 50) return false;
     const s = this.slow.sort((a, b) => a - b), mid = s[25], p90 = s[45], was = this.scale; this.slow = [];
-    if (mid > budget * 1.18 && this.scale > 0.5) { this.scale = Math.max(0.5, this.scale * 0.85); this.good = 0; this.wait = (this.wait ?? 8) * 2; } // each drop doubles the wait before trying more again
+    if (this.trial) { // did the last drop help? If not, the display is capped (as in Low Power Mode) and the picture was softened for nothing
+      const { from, mid: before } = this.trial; this.trial = null;
+      if (mid > before * 0.93) { this.scale = from; this.cap = before; this.resize(); return false; }
+    }
+    if (this.cap && mid < this.cap * 0.8) this.cap = 0; const limit = Math.max(budget, this.cap ?? 0);
+    if (mid > limit * 1.18 && this.scale > 0.5) { const from = this.scale; this.scale = Math.max(0.5, from * 0.72); if (this.scale < from * 0.85) this.trial = { from, mid }; // a smaller step proves nothing either way
+      this.good = 0; this.wait = (this.wait ?? 8) * 2; } // each drop doubles the wait before trying more again
     else if (p90 < budget * 1.06 && this.scale < 1) { this.good = (this.good ?? 0) + 1; if (this.good > (this.wait ?? 8)) { this.scale = Math.min(1, this.scale / 0.85); this.good = 0; } } else this.good = 0;
     if (was !== this.scale) this.resize();
-    return this.scale <= 0.5 && mid > budget * 1.3;
+    return !this.trial && this.scale <= 0.5 && mid > limit * 1.3;
   }
 
   cut(shot) { this.shot = shot; this.shotT = 0; }
@@ -208,9 +220,9 @@ export class Stage {
   render() { this.post.render(); }
   dispose() {
     if (!this.scene) return;
-    this.world.mirror?.dispose(); this.post.dispose(); this.sun.shadow.dispose?.(); this.sun.dispose();
+    this.world.mirror?.dispose(); this.sky.dispose(); this.scene.environmentNode = this.scene.fogNode = null; this.post.dispose(); this.sun.shadow.dispose?.(); this.sun.dispose();
     this.scene.traverse((o) => { if (o.isMesh) { if (!Object.values(this.sculpts.meshes).includes(o.geometry)) o.geometry.dispose(); o.material.dispose(); if (o.isInstancedMesh) o.dispose(); } });
-    this.scene = null;
+    this.scene.clear(); this.scene = null; // emptied, so nothing that remembers the old scene keeps its models
   }
   static guess() {
     const touch = navigator.maxTouchPoints > 1, cores = navigator.hardwareConcurrency ?? 4, small = Math.min(screen.width, screen.height) < 600;

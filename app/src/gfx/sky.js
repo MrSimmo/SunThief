@@ -77,7 +77,7 @@ export function skyFog(q) {
 
 export class Sky {
   constructor(noise, q) {
-    this.noise = noise;
+    this.noise = noise; this.targets = [];
     const m = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false });
     m.positionNode = positionLocal;
     m.colorNode = Fn(() => vec4(skyColor(normalize(positionWorld.sub(cameraPosition)), noise, U.night, q.richSky), 1))();
@@ -85,6 +85,8 @@ export class Sky {
     this.mesh.frustumCulled = false; this.mesh.renderOrder = -10;
   }
   follow(camera) { this.mesh.position.copy(camera.position); this.mesh.scale.setScalar(camera.far * 0.9); }
+
+  dispose() { for (const t of this.targets) t.dispose(); this.targets = []; }
 
   /** Bake both skies once, so lighting can slide between them while the mode changes. */
   async bakeEnvironment(renderer) {
@@ -94,8 +96,9 @@ export class Sky {
       const ground = n ? color(P.ambientGround[1]) : color(P.ambientGround[0]).mul(0.7);
       m.colorNode = Fn(() => vec4(mix(ground, clamp(skyColor(normalize(vec3(d.x, max(d.y, 0.002), d.z)), this.noise, float(n), false), 0, 6), smoothstep(-0.08, 0.02, d.y)), 1))();
       const s = new Scene(); s.add(new Mesh(new SphereGeometry(10, 32, 16), m));
-      out.push(gen.fromScene(s, 0.01, 0.1, 30).texture); m.dispose();
+      const rt = gen.fromScene(s, 0.01, 0.1, 30); this.targets.push(rt); out.push(rt.texture); m.dispose(); s.children[0].geometry.dispose();
     }
+    gen.dispose();
     return mix(pmremTexture(out[0]), pmremTexture(out[1]), U.night);
   }
 }

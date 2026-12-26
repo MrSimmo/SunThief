@@ -63,8 +63,8 @@ export class World {
   /** The floor plane as a mirror. Skipped while nothing in view is wet or polished. */
   #mirror() {
     if (!this.q.mirror) return null;
-    const r = reflector({ resolutionScale: this.q.mirror, generateMipmaps: true, bounces: false }), base = r.reflector, draw = base.updateBefore.bind(base);
-    base.updateBefore = (frame) => (this.shiny ? draw(frame) : false);
+    const r = reflector({ resolutionScale: this.q.mirror, generateMipmaps: true, bounces: false }), base = r.reflector, draw = base.updateBefore.bind(base), gate = (this.gate = { open: false });
+    base.updateBefore = (frame) => (gate.open ? draw(frame) : false); // holds `gate` only, so an old world can be freed
     r.target.rotateX(-Math.PI / 2); this.scene.add(r.target); this.mirror = r; return r;
   }
 
@@ -232,7 +232,7 @@ export class World {
   }
 
   update(run, dt, time, runnerPos) {
-    this.stream(run); this.shiny = U.night.value > 0.02 || this.live.some((v) => v.seg.biomeName === 'sanctum');
+    this.stream(run); if (this.gate) this.gate.open = U.night.value > 0.02 || this.live.some((v) => v.seg.biomeName === 'sanctum');
     this.sea.position.x = runnerPos.x; this.sea.position.z = runnerPos.z;
     // Swinging and rolling hazards follow the same formulas as the rules.
     for (const x of this.movers) {
@@ -252,7 +252,9 @@ export class World {
       const k = sh.pull ?? 0;
       p.copy(v.at); p.y += Math.sin(time * 3 + v.phase) * 0.06;
       if (k) p.lerp(p.clone().set(runnerPos.x, runnerPos.y + 1, runnerPos.z), k * k);
-      m.compose(p, q.setFromAxisAngle(UP, time * 3.2 + v.phase), s1.setScalar(1 - k * 0.45));
+      // Missed ones shrink away behind the runner instead of filling the camera
+      const past = (runnerPos.x - v.at.x) * U.fwd.value.x + (runnerPos.z - v.at.z) * U.fwd.value.z;
+      m.compose(p, q.setFromAxisAngle(UP, time * 3.2 + v.phase), s1.setScalar((1 - k * 0.45) * Math.max(0.001, Math.min(1, 1.6 - past * 0.8))));
       v.h.pool.set(v.h, m);
     }
     for (const list of Object.values(this.pickups)) for (const g of list) if (g.visible) { if (g.userData.item?.taken) g.visible = false; g.children[0].rotation.y = time * 2.2; g.children[0].position.y = Math.sin(time * 2.6) * 0.07; }

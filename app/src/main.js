@@ -1,7 +1,7 @@
-import { Store } from './core/profile.js';
+import { KEY, Store } from './core/profile.js';
 import { Run } from './core/run.js';
 import { REVIVE_COST } from './core/config.js';
-import { GOAL_SETS, bankGoals, multiplierFor, newlyMet } from './core/goals.js';
+import { GOAL_SETS, bankRun, multiplierFor, newlyMet } from './core/goals.js';
 import { Sound } from './audio/audio.js';
 import { UI, POWER_LOOK } from './ui/ui.js';
 import { listen } from './ui/input.js';
@@ -24,33 +24,32 @@ const ui = new UI(store, {
   tap: () => { sound.unlock(); sound.play('tap'); },
   run: () => { sound.unlock(); if (state === 'menu' && !building) begin(true); },
   pause: () => pause(), resume: () => resume(), burst: () => act('burst'),
-  again: () => { bank(); begin(false); }, menu: () => { bank(); toMenu(); }, quit: () => { ui.closeAll(); bank(); toMenu(); },
-  settings: () => { ui.paused.close(); ui.open('settings'); }, closed: () => { if (state === 'paused') ui.openPaused(); },
-  revive: () => { if (data.shards + run.shards < REVIVE_COST || !run.revive()) return; pay(); ui.closeAll(); state = 'play'; view = {}; stage.cut('chase'); stage.runner.play('run'); ui.show('play'); sound.play('charged'); sound.want = 0.6; },
+  again: () => begin(false), menu: () => toMenu(), quit: () => { bank(); toMenu(); },
+  settings: () => { ui.paused.close(); ui.open('settings'); }, closed: () => { if (state === 'paused' && !building) ui.openPaused(); },
+  // A browser may close a dialog by itself (repeated Escape, the Android back gesture). Never leave an empty screen.
+  overClosed: () => { if (state === 'over') toMenu(); }, pausedClosed: () => { if (state === 'paused' && !building && !ui.sheet.open) resume(); },
+  revive: () => { if (data.shards < REVIVE_COST || !run.revive()) return; data.shards -= REVIVE_COST; store.save(); state = 'play'; ui.closeAll(); view = {}; stage.cut('chase'); stage.runner.play('run'); ui.show('play'); sound.play('charged'); sound.want = 0.6; },
   drag: (t) => { sound.unlock(); stage.nightGoal = t; stage.night = t; },
   mode: (m, quiet) => { const changed = data.mode !== m; data.mode = m; stage.nightGoal = isNight() ? 1 : 0; sound.mode = m; sound.volumes({}); if (changed) { store.save(); fresh(); if (!quiet) { sound.unlock(); sound.play(m === 'gritty' ? 'thunder' : 'charged'); } } },
   buy: (ok) => sound.play(ok ? 'buy' : 'deny'), outfit: (id) => stage.runner.dress(id), volume: (s) => sound.volumes(s), calm, setCalm: (v) => { stage.calm = v; document.documentElement.dataset.calm = v; },
-  quality: () => { ui.sheet.close(); rebuild(); }, wipe: () => { disk?.clear(); location.reload(); },
+  quality: () => { rebuild(); ui.sheet.close(); }, wipe: () => { store.erase(); location.reload(); },
   gpuNote: () => `${stage.webgpu ? 'WebGPU' : 'WebGL 2'}, running at ${stage.tier}`,
 });
 
-/** Shards picked up this run count toward the price, so spend those first. */
-function pay() { const fromRun = Math.min(run.shards, REVIVE_COST); run.shards -= fromRun; data.shards -= REVIVE_COST - fromRun; store.save(); }
-
-function fresh() { stage.world?.clear(); run = new Run({ seed: newSeed(), mode: data.mode, levels: data.levels, multiplier: multiplierFor(data), coach: !data.coached }); run.banked = false; }
+function fresh() { stage.world?.clear(); run = new Run({ seed: newSeed(), mode: data.mode, levels: data.levels, multiplier: multiplierFor(data), coach: !data.coached }); }
 
 function toMenu() {
-  ui.closeAll(); fresh(); state = 'menu'; view = { snap: true }; clock = 0; stage.cut('menu'); stage.runner.play('idle'); ui.show('menu'); sound.start(data.mode, 0.1); sound.want = 0.1; if (heavy) { heavy = false; rebuild(); }
+  state = 'menu'; ui.closeAll(); fresh(); view = { snap: true }; clock = 0; stage.cut('menu'); stage.runner.play('idle'); ui.show('menu'); sound.start(data.mode, 0.1); sound.want = 0.1; if (heavy) { heavy = false; rebuild(); }
 }
 
 function begin(withIntro) {
-  ui.closeAll(); fresh(); met = new Set(); beaten = false; clock = 0; slow = 0; freeze = 0; sound.start(data.mode, 0.4); sound.want = 0.55; ui.show('play');
+  state = 'starting'; ui.closeAll(); fresh(); stage.roared = false; met = new Set(); beaten = false; clock = 0; slow = 0; freeze = 0; sound.start(data.mode, 0.4); sound.want = 0.55; ui.show('play');
   if (withIntro && !calm()) { state = 'intro'; stage.cut('intro'); stage.runner.play('look'); view = { snap: true }; sound.play('grind'); sound.dip(0.15, 0.9); }
   else { state = 'play'; stage.cut('chase'); stage.runner.play('run'); view = { snap: true }; stage.gap = 6; sound.play('roar'); }
 }
 
 function pause() { if (state !== 'play' && state !== 'intro') return; wasPaused = state; state = 'paused'; ui.openPaused(); sound.want = 0.05; sound.sleep(); }
-function resume() { if (state !== 'paused') return; if (ui.paused.open) ui.paused.close(); state = wasPaused; last = performance.now(); slow = Math.max(slow, 0.35); sound.wake(); sound.want = 0.6; }
+function resume() { if (state !== 'paused' || building) return; state = wasPaused; if (ui.paused.open) ui.paused.close(); document.activeElement?.blur(); last = performance.now(); slow = Math.max(slow, 0.35); sound.wake(); sound.want = 0.6; }
 
 function act(a) {
   if (state === 'intro' && clock < 0.75) return;
@@ -59,19 +58,12 @@ function act(a) {
   run.input(a);
 }
 
-/** Save the results of a run exactly once. */
-function bank() {
-  if (!run || run.banked) return null; run.banked = true;
-  const d = data, best = run.score > d.best[run.mode]; if (best) d.best[run.mode] = run.score;
-  d.shards += run.shards; d.metres += Math.floor(run.dist); d.runs++; const names = GOAL_SETS[d.goalSet]?.map((g) => g.text) ?? [], before = GOAL_SETS[d.goalSet]?.map((g, i) => d.goalHave[i] >= g.n) ?? [];
-  const set = bankGoals(d, run, met); const done = names.filter((_, i) => !before[i] && (set || d.goalHave[i] >= GOAL_SETS[d.goalSet][i].n)); store.save(); return { best, met: done, set };
-}
+/** Save what the run has earned so far. Called at every loss and whenever the page may go away. */
+function bank() { const r = run && bankRun(data, run, met); if (r) store.save(); return r ?? { done: [], set: false }; }
 
 function finish() {
-  state = 'over'; const canRevive = !run.revived && data.shards + run.shards >= REVIVE_COST;
-  // Leave the run open while a revive is on offer; it is banked when the player moves on.
-  const best = run.score > data.best[run.mode], shards = run.shards, res = canRevive ? { met: [...met].map((i) => GOAL_SETS[data.goalSet][i].text), set: false } : bank();
-  ui.show('over'); ui.openOver(run, { best: best && run.score > 0, shards, met: res.met, set: res.set, revive: canRevive }); sound.play(best ? 'best' : 'over');
+  state = 'over'; const best = run.score > data.best[run.mode], shards = run.shards, already = [...met].map((i) => GOAL_SETS[data.goalSet][i].text), res = bank();
+  ui.show('over'); ui.openOver(run, { best: best && run.score > 0, shards, met: [...new Set([...already, ...res.done])], set: res.set, revive: !run.revived && data.shards >= REVIVE_COST }); sound.play(best ? 'best' : 'over');
 }
 
 // ---- what the rules report ----
@@ -91,7 +83,7 @@ function react() {
       case 'near': sound.play('near'); break;
       case 'stumble': sound.play('stumble'); stage.shake(0.7); buzz(70); break;
       case 'fall': stage.runner.play('fall'); sound.play('fall'); break;
-      case 'die': run.hitKind = e.kind; deadAt = 0; state = 'dead'; stage.cut('dead'); view = { dead: true, deadGap: e.cause === 'caught' ? 2.4 : 3.8 }; sound.want = 0; sound.dip(0.05, 2.2); buzz([90, 40, 120]); if (e.cause !== 'fall') { stage.runner.play('slam'); sound.play('hit'); stage.shake(1); slow = calm() ? 0 : 0.45; fx.puff(w, 16, { size: 0.9, spread: 3 }); } sound.play('roar'); break;
+      case 'die': run.hitKind = e.kind; deadAt = 0; state = 'dead'; ui.coach(null); stage.cut('dead'); view = { dead: true, deadGap: e.cause === 'caught' ? 2.4 : 3.8 }; sound.want = 0; sound.dip(0.05, 2.2); buzz([90, 40, 120]); if (e.cause !== 'fall') { stage.runner.play('slam'); sound.play('hit'); stage.shake(1); slow = calm() ? 0 : 0.45; fx.puff(w, 16, { size: 0.9, spread: 3 }); } sound.play('roar'); break;
       case 'coachDone': data.coached = true; store.save(); ui.toast('Now run. It is right behind you.'); break;
       default:
     }
@@ -104,7 +96,7 @@ function react() {
 // ---- frame ----
 function frame(now) {
   requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now;
-  if (state === 'loading' || building || held || document.hidden) return;
+  if (state === 'loading' || state === 'lost' || building || held || document.hidden) return;
   let dt = Math.min(raw, 0.05); if (dt <= 0) return;
   if (state === 'paused') return;
   if (stage.adapt(raw * 1000, 1000 / 60) && data.settings.quality === 'auto' && stage.tier !== 'low') { data.tuned = { tier: TIERS[TIERS.indexOf(stage.tier) - 1], key: tuneKey(), scale: 0.8 }; store.save(); heavy = true; }
@@ -146,7 +138,8 @@ async function choose(progress) {
 }
 async function rebuild() {
   if (building) return; building = true; const wasNight = stage.night; ui.progress(0, 'Repainting the temple'); await new Promise((r) => setTimeout(r, 60));
-  stage.world.clear(); await choose((k) => ui.progress(k)); dressUp(); stage.night = wasNight; building = false; last = performance.now();
+  let made; do { made = data.settings.quality; stage.world.clear(); await choose((k) => ui.progress(k)); } while (made !== data.settings.quality); // it may have been changed again meanwhile
+  dressUp(); stage.night = wasNight; building = false; last = performance.now();
   if (state === 'paused') { stage.update(1 / 60, run, { ...view, snap: true }); stage.render(); if (!ui.sheet.open && !ui.paused.open) ui.openPaused(); } ui.ready();
 }
 function dressUp() { stage.runner.dress(data.outfit); stage.runner.play(state === 'menu' || state === 'loading' ? 'idle' : 'run'); }
@@ -155,7 +148,8 @@ function dressUp() { stage.runner.dress(data.outfit); stage.runner.play(state ==
 async function keepOffline() {
   if (!('serviceWorker' in navigator) || !isSecureContext) return;
   try {
-    await navigator.serviceWorker.register('./sw.js'); await navigator.serviceWorker.ready; ui.setOffline(true);
+    await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }); // ask the host, not the HTTP cache, when looking for a new version
+    await navigator.serviceWorker.ready; ui.setOffline(true);
     // Ask the browser not to clear the game when space runs low
     if (await navigator.storage?.persisted?.() === false) await navigator.storage.persist?.();
   } catch { /* no offline copy this time: the game still plays */ }
@@ -164,19 +158,22 @@ addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); ui.installe
 
 // ---- start ----
 addEventListener('resize', () => { if (state !== 'loading' && !building) { stage.resize(); if (state === 'paused') { stage.update(0.0001, run, view); stage.render(); } } });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.sleep(); store.save(); } else { last = performance.now(); if (state !== 'paused') sound.wake(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.sleep(); bank(); } else { last = performance.now(); if (state !== 'paused') sound.wake(); } });
+// Leaving the page: keep the run's earnings, and do not mistake a reload during start-up for a crash.
+addEventListener('pagehide', () => { bank(); if (data.trying) { data.trying = null; store.save(); } });
+addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) { store.adopt(e.newValue); if (state === 'menu') ui.refresh(); } });
 addEventListener('blur', () => pause());
 addEventListener('keydown', (e) => { if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat && (state === 'play' || state === 'intro')) { e.preventDefault(); pause(); } });
-addEventListener('keydown', (e) => { if (state === 'menu' && (e.code === 'Enter' || e.code === 'Space') && !e.repeat && document.activeElement === document.body) { e.preventDefault(); sound.unlock(); if (!building) begin(true); } });
-addEventListener('pointerdown', () => sound.unlock(), { capture: true }); addEventListener('keydown', () => sound.unlock(), { capture: true });
+addEventListener('keydown', (e) => { if (state === 'menu' && (e.code === 'Enter' || e.code === 'Space') && !e.repeat && document.activeElement === document.body && !document.querySelector('dialog[open]')) { e.preventDefault(); sound.unlock(); if (!building) begin(true); } });
+const unlock = () => { if (state !== 'paused') sound.unlock(); }; addEventListener('pointerdown', unlock, { capture: true }); addEventListener('keydown', unlock, { capture: true });
 for (const ev of ['gesturestart', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
-listen(canvas, act, () => state === 'play' || state === 'intro');
+listen([canvas, ui.hud], act, () => state === 'play' || state === 'intro');
 still.addEventListener('change', () => { stage.calm = calm(); });
 
 try {
   document.documentElement.dataset.calm = calm(); stage.calm = calm(); sound.volumes(data.settings); ui.theme(data.mode); ui.progress(0.04);
   await stage.init(params.get('gl') === '1');
-  stage.onLost = () => ui.fail('The graphics stopped. Your progress is saved.', 'Start again', () => location.reload());
+  stage.onLost = () => { bank(); state = 'lost'; sound.sleep(); ui.closeAll(); ui.show('lost'); ui.fail('The graphics stopped. Your progress is saved.', 'Start again', () => location.reload()); };
   stage.onThunder = () => sound.play('thunder'); stage.onPound = (d) => sound.play('pound', d);
   fresh(); stage.night = stage.nightGoal = isNight() ? 1 : 0; await choose((k) => ui.progress(0.06 + k * 0.94)); dressUp();
   ui.setSun(isNight() ? 1 : 0); ui.pickMode(data.mode, true); toMenu(); last = performance.now(); requestAnimationFrame(frame); ui.ready(); keepOffline();

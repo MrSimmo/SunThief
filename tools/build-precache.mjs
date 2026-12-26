@@ -8,11 +8,11 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../app/', import.meta.url)), SKIP = new Set(['sw.js', 'precache.js', '.nojekyll']);
 const entries = (await readdir(root, { recursive: true, withFileTypes: true })).filter((e) => e.isFile() && !e.name.startsWith('.')).map((e) => relative(root, join(e.parentPath, e.name)).split(sep).join('/')).filter((f) => !SKIP.has(f)).sort();
-const hash = createHash('sha256');
-for (const f of entries) hash.update(f).update(await readFile(join(root, f)));
-hash.update(await readFile(join(root, 'sw.js')));
-const files = ['./', ...entries.filter((f) => f !== 'index.html').map((f) => './' + f)];
-const out = `// Written by tools/build-precache.mjs. Do not edit.\nself.PRECACHE = ${JSON.stringify({ version: hash.digest('hex').slice(0, 12), files }, null, 1)};\n`;
+const sum = (data) => createHash('sha256').update(data).digest('hex');
+// './' is index.html as the host serves it for the folder.
+const files = await Promise.all(entries.map(async (f) => [f === 'index.html' ? './' : './' + f, sum(await readFile(join(root, f))).slice(0, 16)]));
+const version = sum(JSON.stringify(files) + sum(await readFile(join(root, 'sw.js')))).slice(0, 12);
+const out = `// Written by tools/build-precache.mjs. Do not edit.\nself.PRECACHE = { version: '${version}', files: [\n${files.map((f) => '  ' + JSON.stringify(f)).join(',\n')},\n] };\n`;
 const at = join(root, 'precache.js');
 if (process.argv.includes('--check')) { if ((await readFile(at, 'utf8').catch(() => '')) !== out) { console.error('app/precache.js is out of date. Run: npm run precache'); process.exit(1); } console.log('precache is current'); }
 else { await writeFile(at, out); console.log(`${files.length} files listed`); }
