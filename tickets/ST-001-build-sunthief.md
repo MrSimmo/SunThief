@@ -153,3 +153,6 @@ Commits: `ticket/ST-001-build-sunthief`, from c055ace.
 Verified by: the evidence above, and screenshots read back against `DESIGN.md`.
 Known limits: not run on a real phone, tablet or in the Safari app; frame rates there are untested. Music and effects were checked for level, clipping and errors, not by ear. Firefox is untested. The Pages workflow has not run on GitHub; its steps pass locally. If a player clears their browser data, their progress and the offline copy go too.
 Follow-ups: none open.
+
+### 2026-12-26 14:34 — operator — Decision
+**ST-001 D8:** Merge to `main`: "Please commit all and merge to main so i can push to github and deploy to pages." The operator pushes. **Review:** none

@@ -77,3 +77,6 @@ Commits: `ticket/ST-002-lan-https`.
 Verified by: the evidence above and a browser run online and offline through the network address.
 Known limits: a connection from another device is not yet confirmed. The certificate names this Mac's current addresses, so a new address needs a new certificate. It expires on 2029-03-26.
 Follow-ups: none.
+
+### 2026-12-26 14:34 — operator — Decision
+**ST-002 D2:** Merge to `main`: "Please commit all and merge to main so i can push to github and deploy to pages." The operator pushes. **Review:** none
